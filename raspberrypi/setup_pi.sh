@@ -24,8 +24,9 @@ TS_IP="$(tailscale ip -4 | head -1)"
 echo "Tailscale IP: $TS_IP"
 
 echo "== 3/4 파이썬 환경 =="
-sudo apt-get install -y python3-venv >/dev/null
-python3 -m venv "$DIR/venv"
+sudo apt-get install -y python3-venv python3-picamera2 >/dev/null
+# picamera2 는 apt 로만 설치되므로 venv 에서 시스템 패키지를 볼 수 있게 생성
+python3 -m venv --system-site-packages "$DIR/venv"
 "$DIR/venv/bin/pip" install -q -r "$DIR/requirements.txt"
 sudo usermod -aG dialout "$USER_NAME"
 

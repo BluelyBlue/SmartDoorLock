@@ -1,18 +1,21 @@
 """
 원격 디지털 도어락 - 라즈베리파이 웹 서버
-PC 브라우저 → (HTTP) → 라즈베리파이 Flask 서버 → (Serial) → 아두이노 IO
+
+  웹 명령 4개
+    문열림 / 문닫힘            → 시리얼로 아두이노에 DOOR_OPEN / DOOR_CLOSE
+    카메라연결 / 카메라연결해제 → 라즈베리파이 카메라 영상 스트리밍 시작 / 중지
 
 실행:
-    python3 app.py                 # 시리얼 포트 자동 탐색
-    python3 app.py --port /dev/ttyACM0
-    python3 app.py --mock          # 아두이노 없이 UI 테스트
+    python3 app.py --host tailscale    # Tailscale 주소에서만 접속 허용
+    python3 app.py --port /dev/ttyACM0 # 시리얼 포트 직접 지정 (생략 시 자동 탐색)
+    python3 app.py --mock              # 아두이노·카메라 없이 UI 테스트
 
 시리얼 송수신 로그:  logs/serial.log  (확인: tail -f logs/serial.log)
-
 접속:  http://<라즈베리파이 IP>:5000
 """
 import argparse
 import glob
+import io
 import logging
 import os
 import threading
@@ -20,11 +23,21 @@ import time
 from datetime import datetime
 from logging.handlers import TimedRotatingFileHandler
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
 
 # ───────────────────────── 설정 ─────────────────────────
 BAUD = 9600
-LOCK_PIN = 7            # 문 명령 번호: SET 7 1 = 열기(서보 90도+LED), SET 7 0 = 닫기 (아두이노 DOOR_ID)
+
+# 문 명령 → 아두이노 시리얼 명령
+DOOR_COMMANDS = {
+    "door_open":  ("DOOR_OPEN",  "문열림"),
+    "door_close": ("DOOR_CLOSE", "문닫힘"),
+}
+STATUS_CMD = "STATUS"            # 아두이노 응답 "STATE DOOR=0"
+
+CAM_SIZE = (640, 480)            # 카메라 해상도
+CAM_FPS = 15
+
 # 접속 비밀번호. 환경변수 DOOR_TOKEN 이 비어 있으면 인증 없이 동작
 TOKEN = os.environ.get("DOOR_TOKEN", "")
 
@@ -72,15 +85,15 @@ def log(msg, kind="info"):
     user = who()
     if user:
         msg = f"{msg}  [{user}]"
-    entry = {"t": datetime.now().strftime("%H:%M:%S"), "msg": msg, "kind": kind}
     serial_log.info(f"SYS {msg}")
+    line = f"[{datetime.now():%H:%M:%S}] {msg}"
     try:
-        print(f"[{entry['t']}] {msg}", flush=True)
-    except UnicodeEncodeError:  # 일부 콘솔(cp949 등)에서 이모지 출력 불가
-        print(f"[{entry['t']}] {msg}".encode("ascii", "replace").decode(), flush=True)
+        print(line, flush=True)
+    except UnicodeEncodeError:  # 일부 콘솔(cp949 등)에서 한글/기호 출력 불가
+        print(line.encode("ascii", "replace").decode(), flush=True)
 
 
-# ───────────────────────── 시리얼 ─────────────────────────
+# ───────────────────────── 아두이노 (시리얼) ─────────────────────────
 class Arduino:
     """줄 단위 텍스트 프로토콜. 명령 1줄 보내고 응답 1줄 받음."""
 
@@ -89,8 +102,8 @@ class Arduino:
         self.mock = mock
         self.ser = None
         self.lock = threading.Lock()
-        self.mock_state = {LOCK_PIN: 0}
-        self._last_get = None
+        self.mock_door = 0
+        self._last_status = None
 
     @property
     def connected(self):
@@ -135,14 +148,14 @@ class Arduino:
             except Exception as e:
                 serial_log.info(f"[{user}] TX> {cmd}")
                 serial_log.info(f"[{user}] ERR {e}")
-                self._last_get = None
+                self._last_status = None
                 raise
-            # 상태 폴링(GET)은 2초마다 오므로 응답이 바뀌었을 때만 기록
-            if cmd != "GET" or reply != self._last_get:
+            # 상태 조회(STATUS)는 2초마다 오므로 응답이 바뀌었을 때만 기록
+            if cmd != STATUS_CMD or reply != self._last_status:
                 serial_log.info(f"[{user}] TX> {cmd}")
                 serial_log.info(f"[{user}] RX< {reply}")
-            if cmd == "GET":
-                self._last_get = reply
+            if cmd == STATUS_CMD:
+                self._last_status = reply
             return reply
 
     def _transfer(self, cmd):
@@ -165,31 +178,131 @@ class Arduino:
         return reply
 
     def _mock_reply(self, cmd):
-        parts = cmd.split()
-        op = parts[0]
-        if op == "PING":
+        if cmd == "PING":
             return "PONG"
-        if op == "SET":
-            self.mock_state[int(parts[1])] = int(parts[2])
-            return f"OK SET {parts[1]} {parts[2]}"
-        if op == "GET":
-            return "STATE " + ",".join(f"{p}:{v}" for p, v in self.mock_state.items())
+        if cmd in ("DOOR_OPEN", "DOOR_CLOSE"):
+            self.mock_door = 1 if cmd == "DOOR_OPEN" else 0
+            return f"OK {cmd}"
+        if cmd == STATUS_CMD:
+            return f"STATE DOOR={self.mock_door}"
         return "ERR UNKNOWN"
 
 
-arduino: Arduino = None  # main 에서 생성
-
-
 def parse_state(reply):
-    """'STATE 2:0,3:1,...' → {2:0, 3:1, ...}"""
+    """'STATE DOOR=1' → {'DOOR': 1}"""
     if not reply.startswith("STATE"):
         raise RuntimeError(f"잘못된 응답: {reply}")
-    body = reply[5:].strip()
     out = {}
-    for item in filter(None, body.split(",")):
-        p, v = item.split(":")
-        out[int(p)] = int(v)
+    for item in reply[5:].split():
+        k, _, v = item.partition("=")
+        out[k.upper()] = int(v or 0)
     return out
+
+
+# ───────────────────────── 라즈베리파이 카메라 ─────────────────────────
+class FrameBuffer(io.BufferedIOBase):
+    """picamera2 JPEG 인코더가 프레임을 써 넣으면 최신 프레임을 보관하고 대기 중인 시청자에게 알림"""
+
+    def __init__(self):
+        self.frame = None
+        self.cond = threading.Condition()
+
+    def write(self, buf):
+        with self.cond:
+            self.frame = bytes(buf)
+            self.cond.notify_all()
+        return len(buf)
+
+
+class Camera:
+    def __init__(self, mock=False):
+        self.mock = mock
+        self.running = False
+        self.buffer = FrameBuffer()
+        self.picam = None
+        self.lock = threading.Lock()
+
+    def start(self):
+        with self.lock:
+            if self.running:
+                return
+            self.buffer = FrameBuffer()
+            if self.mock:
+                self.running = True
+                threading.Thread(target=self._mock_loop, daemon=True).start()
+                return
+            try:
+                from picamera2 import Picamera2
+                from picamera2.encoders import JpegEncoder
+                from picamera2.outputs import FileOutput
+            except ImportError:
+                raise RuntimeError("picamera2 가 없습니다: sudo apt install -y python3-picamera2")
+            try:
+                self.picam = Picamera2()
+                cfg = self.picam.create_video_configuration(
+                    main={"size": CAM_SIZE},
+                    controls={"FrameRate": CAM_FPS})
+                self.picam.configure(cfg)
+                self.picam.start_recording(JpegEncoder(), FileOutput(self.buffer))
+                self.running = True
+            except Exception as e:
+                self._close()
+                raise RuntimeError(f"카메라를 열 수 없습니다: {e}")
+
+    def stop(self):
+        with self.lock:
+            self.running = False
+            self._close()
+            with self.buffer.cond:          # 영상을 보고 있던 연결을 깨워서 종료시킴
+                self.buffer.cond.notify_all()
+
+    def _close(self):
+        if self.picam:
+            try:
+                self.picam.stop_recording()
+            except Exception:
+                pass
+            try:
+                self.picam.close()
+            except Exception:
+                pass
+            self.picam = None
+
+    def frames(self):
+        """MJPEG 스트림 생성기. 카메라가 꺼지면 끝남 → 브라우저 영상 끊김"""
+        buf = self.buffer
+        while self.running and self.buffer is buf:   # 껐다 켜면 새 버퍼가 생기므로 옛 연결은 종료
+            with buf.cond:
+                buf.cond.wait(timeout=2)
+                frame = buf.frame
+            if not self.running or frame is None:
+                continue
+            yield (b"--frame\r\nContent-Type: image/jpeg\r\n"
+                   b"Content-Length: " + str(len(frame)).encode() + b"\r\n\r\n" + frame + b"\r\n")
+
+    def _mock_loop(self):
+        """카메라 없는 PC 테스트용: Pillow 로 시계 화면을 그려서 보냄"""
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            log("MOCK 카메라에는 Pillow 가 필요합니다 (pip install pillow)", "warn")
+            return
+        buf = self.buffer
+        n = 0
+        while self.running:
+            img = Image.new("RGB", CAM_SIZE, (30 + n % 60, 40, 70))
+            d = ImageDraw.Draw(img)
+            d.rectangle([40 + (n * 8) % 520, 200, 120 + (n * 8) % 520, 280], fill=(80, 200, 120))
+            d.text((20, 20), f"MOCK CAMERA  {datetime.now():%H:%M:%S}  frame {n}", fill=(255, 255, 255))
+            out = io.BytesIO()
+            img.save(out, "JPEG", quality=70)
+            buf.write(out.getvalue())
+            n += 1
+            time.sleep(1 / CAM_FPS)
+
+
+arduino: Arduino = None  # main 에서 생성
+camera: Camera = None
 
 
 # ───────────────────────── 인증 ─────────────────────────
@@ -197,9 +310,10 @@ def parse_state(reply):
 def check_token():
     if not TOKEN or not request.path.startswith("/api/") or request.path == "/api/auth":
         return None
-    if request.headers.get("X-Token") != TOKEN:
-        return jsonify(ok=False, error="인증 필요"), 401
-    return None
+    # 영상(<img>)은 헤더를 못 붙이므로 ?token= 으로도 허용
+    if TOKEN in (request.headers.get("X-Token"), request.args.get("token")):
+        return None
+    return jsonify(ok=False, error="인증 필요"), 401
 
 
 def fail(e, code=500):
@@ -222,39 +336,50 @@ def auth_info():
 
 @app.get("/api/status")
 def status():
+    res = {"mock": arduino.mock, "cam": camera.running}
     try:
-        state = parse_state(arduino.send("GET"))
-        return jsonify(ok=True, connected=True, mock=arduino.mock,
-                       open=bool(state.get(LOCK_PIN, 0)))
+        state = parse_state(arduino.send(STATUS_CMD))
+        res.update(connected=True, door=bool(state.get("DOOR", 0)))
     except Exception as e:
-        return jsonify(ok=False, connected=False, mock=arduino.mock, error=str(e))
+        res.update(connected=False, door=False, error=str(e))
+    return jsonify(res)
 
 
-def set_door(open_):
+@app.post("/api/cmd/<name>")
+def command(name):
+    """웹 명령 4개: door_open / door_close / cam_on / cam_off"""
     try:
-        reply = arduino.send(f"SET {LOCK_PIN} {1 if open_ else 0}")
-        if not reply.startswith("OK"):
-            raise RuntimeError(f"아두이노 응답 오류: {reply}")
-        log("문 열기" if open_ else "문 닫기", "ok")
-        return jsonify(ok=True, open=open_)
+        if name in DOOR_COMMANDS:
+            serial_cmd, label = DOOR_COMMANDS[name]
+            reply = arduino.send(serial_cmd)
+            if reply != f"OK {serial_cmd}":
+                raise RuntimeError(f"아두이노 응답 오류: {reply}")
+        elif name == "cam_on":
+            camera.start()
+            label = "카메라연결"
+        elif name == "cam_off":
+            camera.stop()
+            label = "카메라연결해제"
+        else:
+            return fail(f"알 수 없는 명령: {name}", 400)
+        log(label, "ok")
+        return jsonify(ok=True, cmd=name)
     except Exception as e:
         return fail(e)
 
 
-@app.post("/api/open")
-def door_open():
-    return set_door(True)
-
-
-@app.post("/api/close")
-def door_close():
-    return set_door(False)
+@app.get("/api/video")
+def video():
+    if not camera.running:
+        return jsonify(ok=False, error="카메라가 연결되어 있지 않습니다"), 503
+    return Response(camera.frames(), mimetype="multipart/x-mixed-replace; boundary=frame",
+                    headers={"Cache-Control": "no-store"})
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", help="시리얼 포트 (예: /dev/ttyACM0). 생략 시 자동 탐색")
-    ap.add_argument("--mock", action="store_true", help="아두이노 없이 가짜 응답으로 실행")
+    ap.add_argument("--mock", action="store_true", help="아두이노·카메라 없이 가짜 응답으로 실행")
     ap.add_argument("--host", default="0.0.0.0",
                     help="바인딩 주소. 'tailscale' = Tailscale IP에서만 접속 허용, "
                          "'127.0.0.1' = tailscale serve(HTTPS) 뒤에서 사용")
@@ -267,6 +392,7 @@ if __name__ == "__main__":
     log(f"시리얼 로그 기록: {log_path}")
     arduino = Arduino(port=args.port, mock=args.mock)
     arduino.connect()
+    camera = Camera(mock=args.mock)
     if TOKEN:
         log("접속 비밀번호 사용 중 (DOOR_TOKEN)", "info")
     else:

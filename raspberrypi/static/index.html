@@ -7,62 +7,94 @@
 <style>
   :root {
     --bg: #f3f5f8; --panel: #ffffff; --line: #e2e6ec; --text: #18202b; --muted: #6b7684;
-    --open: #16a34a; --close: #2563eb; --err: #dc2626; --idle: #c7ced8;
+    --on: #16a34a; --off: #2563eb; --cam: #7c3aed; --err: #dc2626; --idle: #c7ced8;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0f1318; --panel: #171c23; --line: #262d37; --text: #e6eaf0; --muted: #8b96a5;
-      --open: #22c55e; --close: #4f8cff; --err: #f87171; --idle: #3a4350;
+      --on: #22c55e; --off: #4f8cff; --cam: #a78bfa; --err: #f87171; --idle: #3a4350;
     }
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  html, body { min-height: 100%; }
   body { margin: 0; background: var(--bg); color: var(--text); display: grid; place-items: center; padding: 16px;
     font: 15px/1.5 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
-  .card { width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 20px; padding: 28px 22px 22px; text-align: center; }
-  .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .card { width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 20px; padding: 22px; }
+  .conn { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
-  .dot.ok { background: var(--open); }
+  .dot.ok { background: var(--on); }
   .dot.err { background: var(--err); }
-  .icon { width: 130px; height: 130px; margin: 20px auto 12px; border-radius: 50%; display: grid; place-items: center;
-    background: color-mix(in srgb, var(--close) 12%, transparent); transition: .25s; }
-  .icon svg { width: 60px; height: 60px; stroke: var(--close); transition: .25s; }
-  .open .icon { background: color-mix(in srgb, var(--open) 14%, transparent); }
-  .open .icon svg { stroke: var(--open); }
-  .state { font-size: 26px; font-weight: 700; margin: 0 0 24px; }
-  .open .state { color: var(--open); }
+  section { margin-top: 18px; }
+  section + section { border-top: 1px solid var(--line); padding-top: 18px; }
+  .head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .icon { width: 56px; height: 56px; flex: none; border-radius: 50%; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--off) 12%, transparent); transition: .25s; }
+  .icon svg { width: 28px; height: 28px; stroke: var(--off); transition: .25s; }
+  .on .icon { background: color-mix(in srgb, var(--on) 14%, transparent); }
+  .on .icon svg { stroke: var(--on); }
+  .label { font-size: 13px; color: var(--muted); }
+  .state { font-size: 22px; font-weight: 700; line-height: 1.2; }
+  .on .state { color: var(--on); }
   .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  button { padding: 18px 0; font-size: 18px; font-weight: 700; border: 0; border-radius: 14px; color: #fff; cursor: pointer; transition: .15s; }
+  button { padding: 15px 0; font-size: 16px; font-weight: 700; border: 0; border-radius: 12px; color: #fff; cursor: pointer; transition: .15s; }
   button:active { transform: scale(.97); }
   button:disabled { opacity: .45; cursor: not-allowed; }
-  #openBtn { background: var(--open); }
-  #closeBtn { background: var(--close); }
-  #msg { min-height: 22px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .go { background: var(--on); }
+  .stop { background: var(--off); }
+  .video { position: relative; margin-top: 14px; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden;
+    background: #0b0e12; }
+  .video img { width: 100%; height: 100%; object-fit: contain; display: none; }
+  .video.live img { display: block; }
+  .overlay { position: absolute; inset: 0; display: grid; place-items: center; color: #9aa4b2; font-size: 15px; font-weight: 600; }
+  .video.live .overlay { display: none; }
+  #msg { min-height: 22px; margin-top: 14px; font-size: 13px; color: var(--muted); text-align: center; }
   #msg.err { color: var(--err); }
-  #auth { display: none; margin-top: 4px; }
+  #auth { display: none; margin-top: 14px; }
   #auth input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px;
-    background: transparent; color: var(--text); margin: 14px 0 10px; }
-  #auth button { width: 100%; background: var(--close); }
+    background: transparent; color: var(--text); margin-bottom: 10px; }
+  #auth button { width: 100%; background: var(--off); }
 </style>
 </head>
 <body>
-<main class="card" id="card">
+<main class="card">
   <div class="conn"><span class="dot" id="dot"></span><span id="connText">연결 확인 중…</span></div>
 
   <div id="main">
-    <div class="icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="4" y="11" width="16" height="10" rx="2"/>
-        <path id="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/>
-        <circle cx="12" cy="16" r="1.3"/>
-      </svg>
-    </div>
-    <p class="state" id="state">닫힘</p>
-    <div class="btns">
-      <button id="openBtn">문 열기</button>
-      <button id="closeBtn">문 닫기</button>
-    </div>
+    <section id="door">
+      <div class="head">
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2"/>
+            <path id="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          </svg>
+        </div>
+        <div><div class="label">문</div><div class="state" id="doorState">닫힘</div></div>
+      </div>
+      <div class="btns">
+        <button class="go" data-cmd="door_open">문열림</button>
+        <button class="stop" data-cmd="door_close">문닫힘</button>
+      </div>
+    </section>
+
+    <section id="cam">
+      <div class="head">
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 10l5-3v10l-5-3z"/><rect x="3" y="6" width="12" height="12" rx="2"/>
+          </svg>
+        </div>
+        <div><div class="label">카메라</div><div class="state" id="camState">해제</div></div>
+      </div>
+      <div class="btns">
+        <button class="go" data-cmd="cam_on">카메라연결</button>
+        <button class="stop" data-cmd="cam_off">카메라연결해제</button>
+      </div>
+      <div class="video" id="videoBox">
+        <img id="video" alt="카메라 영상">
+        <div class="overlay" id="videoMsg">영상 연결 끊김</div>
+      </div>
+    </section>
   </div>
 
   <form id="auth">
@@ -75,6 +107,8 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+const buttons = [...document.querySelectorAll('button[data-cmd]')];
+const LABEL = { door_open: '문열림', door_close: '문닫힘', cam_on: '카메라연결', cam_off: '카메라연결해제' };
 let token = '';
 try { token = localStorage.getItem('doorToken') || ''; } catch {}
 let timer;
@@ -92,33 +126,60 @@ async function api(path, post) {
   return j;
 }
 
-function paint(open) {
-  $('card').classList.toggle('open', open);
-  $('state').textContent = open ? '열림' : '닫힘';
-  $('shackle').setAttribute('d', open ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4');
+function paint(door, cam) {
+  $('door').classList.toggle('on', door);
+  $('doorState').textContent = door ? '열림' : '닫힘';
+  $('shackle').setAttribute('d', door ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4');
+  $('cam').classList.toggle('on', cam);
+  $('camState').textContent = cam ? '연결됨' : '해제';
+  setVideo(cam);
 }
+
+// ── 카메라 영상 ──
+let live = false;
+function setVideo(on) {
+  if (on === live) return;
+  live = on;
+  const img = $('video');
+  if (on) {
+    $('videoMsg').textContent = '영상 연결 중…';
+    img.src = '/api/video?token=' + encodeURIComponent(token) + '&t=' + Date.now();
+  } else {
+    img.removeAttribute('src');          // 스트림 연결 끊기
+    $('videoBox').classList.remove('live');
+    $('videoMsg').textContent = '영상 연결 끊김';
+  }
+}
+$('video').onload = () => { if (live) $('videoBox').classList.add('live'); };
+$('video').onerror = () => {             // 스트림이 끊기면 다음 상태 확인 때 다시 시도
+  if (!live) return;
+  live = false;
+  $('videoBox').classList.remove('live');
+  $('videoMsg').textContent = '영상 연결 끊김';
+};
 
 async function refresh() {
   try {
     const s = await api('/api/status');
     $('dot').className = 'dot ' + (s.connected ? 'ok' : 'err');
     $('connText').textContent = s.connected ? (s.mock ? '연결됨 (MOCK)' : '연결됨') : '아두이노 연결 끊김';
-    $('openBtn').disabled = $('closeBtn').disabled = !s.connected;
-    if (s.connected) paint(s.open);
+    // 문 버튼은 아두이노 연결이 필요, 카메라 버튼은 파이만 살아 있으면 됨
+    buttons.forEach(b => b.disabled = b.dataset.cmd.startsWith('door') && !s.connected);
+    paint(s.connected && s.door, s.cam);
   } catch {
     $('dot').className = 'dot err';
     $('connText').textContent = '서버 연결 끊김';
+    setVideo(false);
   }
 }
 
-async function send(path, open, label) {
-  $('openBtn').disabled = $('closeBtn').disabled = true;
-  try { await api(path, true); paint(open); msg(label); }
+buttons.forEach(b => b.onclick = async () => {
+  const cmd = b.dataset.cmd;
+  buttons.forEach(x => x.disabled = true);
+  try { await api('/api/cmd/' + cmd, true); msg(LABEL[cmd] + ' 완료'); }
   catch (e) { msg(e.message, true); }
   finally { refresh(); }
-}
-$('openBtn').onclick = () => send('/api/open', true, '문을 열었습니다');
-$('closeBtn').onclick = () => send('/api/close', false, '문을 닫았습니다');
+});
 
 function showAuth() {
   clearInterval(timer);

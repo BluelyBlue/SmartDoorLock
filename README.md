@@ -1,42 +1,54 @@
 # 원격 디지털 도어락
 
+## 명령 구조
+웹에서 보내는 명령은 4개입니다.
+
+| 웹 버튼 | HTTP 요청 | 라즈베리파이가 하는 일 | 아두이노 응답 |
+|---|---|---|---|
+| 문열림 | `POST /api/cmd/door_open` | 시리얼로 `DOOR_OPEN` 전송 → 서보(D8) 90도 + LED(D7) ON | `OK DOOR_OPEN` |
+| 문닫힘 | `POST /api/cmd/door_close` | 시리얼로 `DOOR_CLOSE` 전송 → 서보 0도 + LED OFF | `OK DOOR_CLOSE` |
+| 카메라연결 | `POST /api/cmd/cam_on` | 파이 카메라 켜고 웹에 영상 표시 | (시리얼 없음) |
+| 카메라연결해제 | `POST /api/cmd/cam_off` | 카메라 끄고 웹에 "영상 연결 끊김" 표시 | (시리얼 없음) |
+
 ```
-PC/폰 브라우저 ──HTTP──▶ 라즈베리파이 (Flask, app.py) ──USB 시리얼 9600──▶ 아두이노 (door_io.ino) ──IO──▶ 릴레이/도어락
+PC 브라우저 ─(Tailscale)─▶ 라즈베리파이 app.py ─┬─ USB 시리얼 9600 ─▶ 아두이노 ─▶ 서보(D8), LED(D7)
+                                                 └─ Pi 카메라 ─▶ 웹 영상 (MJPEG /api/video)
 ```
 
 ## 1. 아두이노
 `arduino/door_io/door_io.ino` 를 업로드합니다.
-- 문 열기: 서보(D8) 90도 + LED(D7) ON / 문 닫기: 서보 0도 + LED OFF
 - 각도는 스케치 상단 `ANGLE_OPEN`, `ANGLE_CLOSED`
 - Servo 라이브러리 필요 (arduino-cli: `arduino-cli lib install Servo`, Arduino IDE는 기본 포함)
 
-시리얼 모니터(9600, 줄바꿈 LF)에서 `PING`, `GET`, `OPEN`, `CLOSE` (또는 `SET 7 1`, `SET 7 0`) 로 테스트할 수 있습니다.
+시리얼 모니터(9600, 줄바꿈 LF)에서 `PING`, `STATUS`, `DOOR_OPEN`, `DOOR_CLOSE` 로 테스트할 수 있습니다.
 
 ## 2. 라즈베리파이
 `raspberrypi` 폴더를 라즈베리파이로 복사한 뒤:
 
 ```bash
 cd raspberrypi
-python3 -m venv venv && source venv/bin/activate
+python3 -m venv --system-site-packages venv && source venv/bin/activate
 pip install -r requirements.txt
+sudo apt install -y python3-picamera2   # 카메라 (venv는 --system-site-packages 로 만들어야 보임)
 sudo usermod -aG dialout $USER     # 시리얼 권한 (한 번만, 재로그인 필요)
 
 DOOR_TOKEN=원하는비밀번호 python3 app.py
 ```
 
 - 포트는 `/dev/ttyACM*`, `/dev/ttyUSB*` 순으로 자동 탐색. 직접 지정: `--port /dev/ttyACM0`
-- 아두이노 없이 UI만 확인: `python3 app.py --mock`
-- 도어락 핀은 `app.py` 상단 `LOCK_PIN` (기본 D7)
+- 아두이노·카메라 없이 UI만 확인: `python3 app.py --mock` (가짜 영상은 Pillow 필요)
+- 카메라 해상도/프레임은 `app.py` 상단 `CAM_SIZE`, `CAM_FPS`
 
 ### 시리얼 통신 로그
 pyserial로 아두이노와 주고받은 내용을 `raspberrypi/logs/serial.log` 에 저장합니다.
 ```
-2026-12-05 16:10:03.821 [100.101.5.7] TX> SET 7 1        ← 파이 → 아두이노
-2026-12-05 16:10:03.821 [100.101.5.7] RX< OK SET 7 1     ← 아두이노 → 파이
-2026-12-05 16:10:03.821 SYS 문 열기  [100.101.5.7]
+2026-12-05 16:52:49.742 [100.101.5.7] TX> DOOR_OPEN       ← 파이 → 아두이노
+2026-12-05 16:52:49.743 [100.101.5.7] RX< OK DOOR_OPEN    ← 아두이노 → 파이
+2026-12-05 16:52:49.743 SYS 문열림  [100.101.5.7]
+2026-12-05 16:52:56.055 SYS 카메라연결  [100.101.5.7]
 ```
 - `[ ]` 안은 명령을 보낸 접속자 (IP 또는 Tailscale 계정)
-- 2초마다 하는 상태 조회(GET)는 결과가 바뀔 때만 기록
+- 2초마다 하는 상태 조회(STATUS)는 결과가 바뀔 때만 기록
 - 자정마다 `serial.log.2026-12-05` 처럼 날짜별 파일로 넘어가고 30일치 보관
 - 실시간 보기: `tail -f ~/raspberrypi/logs/serial.log`
 - 옵션: `--log-dir /경로` (저장 폴더), `--log-days 90` (보관 일수)
@@ -72,10 +84,13 @@ bash setup_pi.sh
 - 접속은 되는데 "아두이노 연결 끊김" → 파이에서 `ls /dev/ttyACM* /dev/ttyUSB*`, dialout 그룹 추가 후 재부팅했는지 확인
 
 ## API
-| 메서드 | 경로 | 본문 |
+| 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/api/status` | – (`{"connected": true, "open": false}`) |
-| POST | `/api/open` | – (도어락 핀 HIGH) |
-| POST | `/api/close` | – (도어락 핀 LOW) |
+| GET | `/api/status` | `{"connected": true, "door": false, "cam": false}` |
+| POST | `/api/cmd/door_open` | 문열림 |
+| POST | `/api/cmd/door_close` | 문닫힘 |
+| POST | `/api/cmd/cam_on` | 카메라연결 |
+| POST | `/api/cmd/cam_off` | 카메라연결해제 |
+| GET | `/api/video` | 카메라 영상 (MJPEG) |
 
-`DOOR_TOKEN` 을 설정했다면 요청 헤더에 `X-Token: <비밀번호>` 를 넣어야 합니다.
+`DOOR_TOKEN` 을 설정했다면 요청 헤더에 `X-Token: <비밀번호>` (영상은 `?token=<비밀번호>`) 를 넣어야 합니다.
