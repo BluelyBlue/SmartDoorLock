@@ -41,7 +41,29 @@ app = Flask(__name__, static_folder="static")
 logs = deque(maxlen=200)
 
 
+def tailscale_ip():
+    """이 기기의 Tailscale IPv4 (100.x.x.x). 없으면 None."""
+    import subprocess
+    try:
+        out = subprocess.run(["tailscale", "ip", "-4"], capture_output=True,
+                             text=True, timeout=5).stdout.split()
+        return out[0] if out else None
+    except Exception:
+        return None
+
+
+def who():
+    """tailscale serve 로 접속하면 요청자의 Tailscale 계정이 헤더로 들어옴"""
+    try:
+        return request.headers.get("Tailscale-User-Login") or request.remote_addr
+    except RuntimeError:  # 요청 컨텍스트 밖
+        return None
+
+
 def log(msg, kind="info"):
+    user = who()
+    if user:
+        msg = f"{msg}  [{user}]"
     entry = {"t": datetime.now().strftime("%H:%M:%S"), "msg": msg, "kind": kind}
     logs.append(entry)
     try:
@@ -284,7 +306,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", help="시리얼 포트 (예: /dev/ttyACM0). 생략 시 자동 탐색")
     ap.add_argument("--mock", action="store_true", help="아두이노 없이 가짜 응답으로 실행")
-    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--host", default="0.0.0.0",
+                    help="바인딩 주소. 'tailscale' = Tailscale IP에서만 접속 허용, "
+                         "'127.0.0.1' = tailscale serve(HTTPS) 뒤에서 사용")
     ap.add_argument("--http-port", type=int, default=int(os.environ.get("PORT", 5000)))
     args = ap.parse_args()
 
@@ -294,4 +318,10 @@ if __name__ == "__main__":
         log("접속 비밀번호 사용 중 (DOOR_TOKEN)", "info")
     else:
         log("접속 비밀번호 없음 — 외부 공개 시 DOOR_TOKEN 설정 권장", "warn")
-    app.run(host=args.host, port=args.http_port, threaded=True)
+    host = args.host
+    if host == "tailscale":
+        host = tailscale_ip()
+        if not host:
+            raise SystemExit("Tailscale IP를 찾지 못했습니다. 'sudo tailscale up' 으로 로그인했는지 확인하세요.")
+        log(f"Tailscale 전용 모드: http://{host}:{args.http_port}", "ok")
+    app.run(host=host, port=args.http_port, threaded=True)
