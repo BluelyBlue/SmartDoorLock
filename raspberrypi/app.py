@@ -7,14 +7,18 @@ PC 브라우저 → (HTTP) → 라즈베리파이 Flask 서버 → (Serial) → 
     python3 app.py --port /dev/ttyACM0
     python3 app.py --mock          # 아두이노 없이 UI 테스트
 
+시리얼 송수신 로그:  logs/serial.log  (확인: tail -f logs/serial.log)
+
 접속:  http://<라즈베리파이 IP>:5000
 """
 import argparse
 import glob
+import logging
 import os
 import threading
 import time
 from datetime import datetime
+from logging.handlers import TimedRotatingFileHandler
 
 from flask import Flask, jsonify, request, send_from_directory
 
@@ -25,6 +29,24 @@ LOCK_PIN = 7            # 도어락 릴레이가 연결된 아두이노 핀 (문
 TOKEN = os.environ.get("DOOR_TOKEN", "")
 
 app = Flask(__name__, static_folder="static")
+
+# ───────────────────────── 시리얼 로그 파일 ─────────────────────────
+# logs/serial.log 에 기록, 자정마다 serial.log.YYYY-MM-DD 로 넘어가고 LOG_KEEP_DAYS 일치 보관
+LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+LOG_KEEP_DAYS = 30
+serial_log = logging.getLogger("serial")
+serial_log.setLevel(logging.INFO)
+serial_log.propagate = False
+
+
+def setup_serial_log(log_dir=LOG_DIR, keep_days=LOG_KEEP_DAYS):
+    os.makedirs(log_dir, exist_ok=True)
+    handler = TimedRotatingFileHandler(os.path.join(log_dir, "serial.log"), when="midnight",
+                                       backupCount=keep_days, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s.%(msecs)03d %(message)s",
+                                           "%Y-%m-%d %H:%M:%S"))
+    serial_log.addHandler(handler)
+    return os.path.join(log_dir, "serial.log")
 
 
 def tailscale_ip():
@@ -51,6 +73,7 @@ def log(msg, kind="info"):
     if user:
         msg = f"{msg}  [{user}]"
     entry = {"t": datetime.now().strftime("%H:%M:%S"), "msg": msg, "kind": kind}
+    serial_log.info(f"SYS {msg}")
     try:
         print(f"[{entry['t']}] {msg}", flush=True)
     except UnicodeEncodeError:  # 일부 콘솔(cp949 등)에서 이모지 출력 불가
@@ -67,6 +90,7 @@ class Arduino:
         self.ser = None
         self.lock = threading.Lock()
         self.mock_state = {LOCK_PIN: 0}
+        self._last_get = None
 
     @property
     def connected(self):
@@ -103,24 +127,42 @@ class Arduino:
         return None
 
     def send(self, cmd):
+        """명령 전송 + 시리얼 로그 파일 기록"""
         with self.lock:
-            if self.mock:
-                return self._mock_reply(cmd)
-            if not self.connected and not self.connect():
-                raise RuntimeError("아두이노가 연결되어 있지 않습니다")
+            user = who() or "-"
             try:
-                self.ser.write((cmd + "\n").encode())
-                reply = self.ser.readline().decode(errors="ignore").strip()
+                reply = self._transfer(cmd)
             except Exception as e:
-                try:
-                    self.ser.close()
-                except Exception:
-                    pass
-                self.ser = None
-                raise RuntimeError(f"시리얼 통신 오류: {e}")
-            if not reply:
-                raise RuntimeError("아두이노 응답 없음 (timeout)")
+                serial_log.info(f"[{user}] TX> {cmd}")
+                serial_log.info(f"[{user}] ERR {e}")
+                self._last_get = None
+                raise
+            # 상태 폴링(GET)은 2초마다 오므로 응답이 바뀌었을 때만 기록
+            if cmd != "GET" or reply != self._last_get:
+                serial_log.info(f"[{user}] TX> {cmd}")
+                serial_log.info(f"[{user}] RX< {reply}")
+            if cmd == "GET":
+                self._last_get = reply
             return reply
+
+    def _transfer(self, cmd):
+        if self.mock:
+            return self._mock_reply(cmd)
+        if not self.connected and not self.connect():
+            raise RuntimeError("아두이노가 연결되어 있지 않습니다")
+        try:
+            self.ser.write((cmd + "\n").encode())
+            reply = self.ser.readline().decode(errors="ignore").strip()
+        except Exception as e:
+            try:
+                self.ser.close()
+            except Exception:
+                pass
+            self.ser = None
+            raise RuntimeError(f"시리얼 통신 오류: {e}")
+        if not reply:
+            raise RuntimeError("아두이노 응답 없음 (timeout)")
+        return reply
 
     def _mock_reply(self, cmd):
         parts = cmd.split()
@@ -217,8 +259,12 @@ if __name__ == "__main__":
                     help="바인딩 주소. 'tailscale' = Tailscale IP에서만 접속 허용, "
                          "'127.0.0.1' = tailscale serve(HTTPS) 뒤에서 사용")
     ap.add_argument("--http-port", type=int, default=int(os.environ.get("PORT", 5000)))
+    ap.add_argument("--log-dir", default=LOG_DIR, help="시리얼 로그 저장 폴더 (기본: app.py 옆 logs/)")
+    ap.add_argument("--log-days", type=int, default=LOG_KEEP_DAYS, help="로그 보관 일수")
     args = ap.parse_args()
 
+    log_path = setup_serial_log(args.log_dir, args.log_days)
+    log(f"시리얼 로그 기록: {log_path}")
     arduino = Arduino(port=args.port, mock=args.mock)
     arduino.connect()
     if TOKEN:
