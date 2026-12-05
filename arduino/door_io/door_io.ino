@@ -1,84 +1,86 @@
 /*
- * 원격 디지털 도어락 - 아두이노 IO 제어 스케치
- * 라즈베리파이와 USB 시리얼(9600bps)로 줄 단위 명령을 주고받습니다.
+ * 원격 디지털 도어락 - 아두이노 스케치 (서보모터 + LED)
  *
- * 명령 (끝에 \n)            응답
- *   PING                     PONG
- *   SET <pin> <0|1>          OK SET <pin> <val>
- *   PULSE <pin> <ms>         OK PULSE <pin> <ms>   (ms 동안 HIGH 후 자동 LOW, 논블로킹)
- *   GET                      STATE 2:0,3:1,...
- *   그 외                     ERR ...
+ * 문 열기: 서보 90도 + LED ON
+ * 문 닫기: 서보 0도  + LED OFF
+ *
+ * 배선
+ *   D8  → 서보 신호선 (주황/노랑)
+ *   5V  → 서보 전원선 (빨강)      ※ 서보가 버벅이거나 아두이노가 재부팅되면 외부 5V 전원 사용 (GND는 아두이노와 공통)
+ *   GND → 서보 접지선 (갈색/검정)
+ *   D7  → 저항(220Ω) → LED 긴 다리(+),  LED 짧은 다리(−) → GND
+ *
+ * 라즈베리파이와 USB 시리얼(9600bps)로 한 줄 명령을 주고받습니다.
+ *   명령                   응답
+ *   SET 7 1  또는 OPEN     OK SET 7 1     (문 열기)
+ *   SET 7 0  또는 CLOSE    OK SET 7 0     (문 닫기)
+ *   GET                    STATE 7:0  /  STATE 7:1
+ *   PING                   PONG
  */
+#include <Servo.h>
 
 const unsigned long BAUD = 9600;
 
-// 라즈베리파이 app.py 의 PINS 와 동일하게 맞추세요
-const byte OUTPUT_PINS[] = {2, 3, 4, 5, 6, 7, 8, 13};
-const byte N_PINS = sizeof(OUTPUT_PINS);
+const byte LED_PIN   = 7;    // 문 열림 표시 LED
+const byte SERVO_PIN = 8;    // 서보모터 신호선
+const byte DOOR_ID   = 7;    // 라즈베리파이가 보내는 SET 7 x 의 7 (app.py 의 LOCK_PIN)
 
-// 릴레이 모듈이 LOW 에서 동작(Active-LOW)하면 true 로 바꾸세요
-const bool ACTIVE_LOW = false;
+const int ANGLE_CLOSED = 0;  // 닫힘 각도
+const int ANGLE_OPEN   = 90; // 열림 각도
 
-byte          pinState[N_PINS];   // 논리 상태 (1 = 켜짐)
-unsigned long pulseEnd[N_PINS];   // 0 이면 펄스 없음
-
+Servo servo;
+bool doorOpen = false;
 String buf;
 
-int indexOf(int pin) {
-  for (byte i = 0; i < N_PINS; i++) if (OUTPUT_PINS[i] == pin) return i;
-  return -1;
-}
-
-void writePin(byte i, byte on) {
-  pinState[i] = on;
-  digitalWrite(OUTPUT_PINS[i], (on ^ ACTIVE_LOW) ? HIGH : LOW);
+void setDoor(bool open) {
+  doorOpen = open;
+  servo.write(open ? ANGLE_OPEN : ANGLE_CLOSED);
+  digitalWrite(LED_PIN, open ? HIGH : LOW);
+  digitalWrite(LED_BUILTIN, open ? HIGH : LOW);   // 보드의 L LED도 같이 (확인용)
 }
 
 void setup() {
   Serial.begin(BAUD);
-  for (byte i = 0; i < N_PINS; i++) {
-    pinMode(OUTPUT_PINS[i], OUTPUT);
-    writePin(i, 0);
-    pulseEnd[i] = 0;
-  }
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+  servo.attach(SERVO_PIN);
+  setDoor(false);            // 전원 켜지면 닫힘 상태로 시작
   buf.reserve(32);
+}
+
+void reply(bool open) {
+  Serial.print("OK SET ");
+  Serial.print(DOOR_ID);
+  Serial.print(' ');
+  Serial.println(open ? 1 : 0);
 }
 
 void handle(String line) {
   line.trim();
   if (line.length() == 0) return;
+  line.toUpperCase();
 
-  int s1 = line.indexOf(' ');
-  String cmd = (s1 < 0) ? line : line.substring(0, s1);
-  cmd.toUpperCase();
-  String rest = (s1 < 0) ? "" : line.substring(s1 + 1);
-  int s2 = rest.indexOf(' ');
-  long a = rest.substring(0, s2 < 0 ? rest.length() : s2).toInt();
-  long b = (s2 < 0) ? 0 : rest.substring(s2 + 1).toInt();
-
-  if (cmd == "PING") {
+  if (line == "PING") {
     Serial.println("PONG");
-  } else if (cmd == "GET") {
+  } else if (line == "GET") {
     Serial.print("STATE ");
-    for (byte i = 0; i < N_PINS; i++) {
-      if (i) Serial.print(',');
-      Serial.print(OUTPUT_PINS[i]); Serial.print(':'); Serial.print(pinState[i]);
-    }
-    Serial.println();
-  } else if (cmd == "SET" || cmd == "PULSE") {
-    int i = indexOf(a);
-    if (i < 0) { Serial.println("ERR PIN"); return; }
-    if (cmd == "SET") {
-      pulseEnd[i] = 0;
-      writePin(i, b ? 1 : 0);
-      Serial.print("OK SET "); Serial.print(a); Serial.print(' '); Serial.println(b ? 1 : 0);
-    } else {
-      if (b < 10) b = 10;
-      writePin(i, 1);
-      pulseEnd[i] = millis() + (unsigned long)b;
-      if (pulseEnd[i] == 0) pulseEnd[i] = 1;
-      Serial.print("OK PULSE "); Serial.print(a); Serial.print(' '); Serial.println(b);
-    }
+    Serial.print(DOOR_ID);
+    Serial.print(':');
+    Serial.println(doorOpen ? 1 : 0);
+  } else if (line == "OPEN") {
+    setDoor(true);  reply(true);
+  } else if (line == "CLOSE") {
+    setDoor(false); reply(false);
+  } else if (line.startsWith("SET ")) {
+    // "SET 7 1" 형식
+    String rest = line.substring(4);
+    int sp = rest.indexOf(' ');
+    if (sp < 0) { Serial.println("ERR FORMAT"); return; }
+    int id  = rest.substring(0, sp).toInt();
+    int val = rest.substring(sp + 1).toInt();
+    if (id != DOOR_ID) { Serial.println("ERR PIN"); return; }
+    setDoor(val != 0);
+    reply(val != 0);
   } else {
     Serial.println("ERR UNKNOWN");
   }
@@ -91,14 +93,6 @@ void loop() {
       if (buf.length()) { handle(buf); buf = ""; }
     } else if (buf.length() < 31) {
       buf += c;
-    }
-  }
-
-  unsigned long now = millis();
-  for (byte i = 0; i < N_PINS; i++) {
-    if (pulseEnd[i] && (long)(now - pulseEnd[i]) >= 0) {
-      pulseEnd[i] = 0;
-      writePin(i, 0);
     }
   }
 }

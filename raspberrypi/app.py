@@ -24,7 +24,7 @@ from flask import Flask, jsonify, request, send_from_directory
 
 # ───────────────────────── 설정 ─────────────────────────
 BAUD = 9600
-LOCK_PIN = 7            # 도어락 릴레이가 연결된 아두이노 핀 (문 열기=HIGH, 문 닫기=LOW)
+LOCK_PIN = 7            # 문 명령 번호: SET 7 1 = 열기(서보 90도+LED), SET 7 0 = 닫기 (아두이노 DOOR_ID)
 # 접속 비밀번호. 환경변수 DOOR_TOKEN 이 비어 있으면 인증 없이 동작
 TOKEN = os.environ.get("DOOR_TOKEN", "")
 

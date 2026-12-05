@@ -6,10 +6,11 @@ PC/폰 브라우저 ──HTTP──▶ 라즈베리파이 (Flask, app.py) ─�
 
 ## 1. 아두이노
 `arduino/door_io/door_io.ino` 를 업로드합니다.
-- 출력 핀: `OUTPUT_PINS` (기본 2,3,4,5,6,7,8,13)
-- 릴레이가 LOW에서 동작하면 `ACTIVE_LOW = true`
+- 문 열기: 서보(D8) 90도 + LED(D7) ON / 문 닫기: 서보 0도 + LED OFF
+- 각도는 스케치 상단 `ANGLE_OPEN`, `ANGLE_CLOSED`
+- Servo 라이브러리 필요 (arduino-cli: `arduino-cli lib install Servo`, Arduino IDE는 기본 포함)
 
-시리얼 모니터(9600, 줄바꿈 LF)에서 `PING`, `GET`, `SET 13 1`, `PULSE 7 3000` 으로 테스트할 수 있습니다.
+시리얼 모니터(9600, 줄바꿈 LF)에서 `PING`, `GET`, `OPEN`, `CLOSE` (또는 `SET 7 1`, `SET 7 0`) 로 테스트할 수 있습니다.
 
 ## 2. 라즈베리파이
 `raspberrypi` 폴더를 라즈베리파이로 복사한 뒤:
