@@ -27,6 +27,19 @@ DOOR_TOKEN=원하는비밀번호 python3 app.py
 - 아두이노 없이 UI만 확인: `python3 app.py --mock`
 - 도어락 핀은 `app.py` 상단 `LOCK_PIN` (기본 D7)
 
+### 시리얼 통신 로그
+pyserial로 아두이노와 주고받은 내용을 `raspberrypi/logs/serial.log` 에 저장합니다.
+```
+2026-12-05 16:10:03.821 [100.101.5.7] TX> SET 7 1        ← 파이 → 아두이노
+2026-12-05 16:10:03.821 [100.101.5.7] RX< OK SET 7 1     ← 아두이노 → 파이
+2026-12-05 16:10:03.821 SYS 문 열기  [100.101.5.7]
+```
+- `[ ]` 안은 명령을 보낸 접속자 (IP 또는 Tailscale 계정)
+- 2초마다 하는 상태 조회(GET)는 결과가 바뀔 때만 기록
+- 자정마다 `serial.log.2026-12-05` 처럼 날짜별 파일로 넘어가고 30일치 보관
+- 실시간 보기: `tail -f ~/raspberrypi/logs/serial.log`
+- 옵션: `--log-dir /경로` (저장 폴더), `--log-days 90` (보관 일수)
+
 ## 3. 접속
 같은 네트워크의 PC에서 `http://<라즈베리파이 IP>:5000` (IP 확인: 파이에서 `hostname -I`)
 
