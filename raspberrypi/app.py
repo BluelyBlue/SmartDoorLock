@@ -14,31 +14,17 @@ import glob
 import os
 import threading
 import time
-from collections import deque
 from datetime import datetime
 
 from flask import Flask, jsonify, request, send_from_directory
 
 # ───────────────────────── 설정 ─────────────────────────
 BAUD = 9600
-# 웹 UI에 표시할 출력 핀과 이름 (아두이노 스케치의 OUTPUT_PINS 와 맞춰주세요)
-PINS = {
-    2: "출력 D2",
-    3: "출력 D3",
-    4: "출력 D4",
-    5: "출력 D5",
-    6: "부저",
-    7: "도어락 릴레이",
-    8: "출력 D8",
-    13: "보드 LED",
-}
-LOCK_PIN = 7            # 도어락 릴레이가 연결된 핀
-UNLOCK_MS = 3000        # 열림 유지 시간(ms) 기본값
+LOCK_PIN = 7            # 도어락 릴레이가 연결된 아두이노 핀 (문 열기=HIGH, 문 닫기=LOW)
 # 접속 비밀번호. 환경변수 DOOR_TOKEN 이 비어 있으면 인증 없이 동작
 TOKEN = os.environ.get("DOOR_TOKEN", "")
 
 app = Flask(__name__, static_folder="static")
-logs = deque(maxlen=200)
 
 
 def tailscale_ip():
@@ -65,7 +51,6 @@ def log(msg, kind="info"):
     if user:
         msg = f"{msg}  [{user}]"
     entry = {"t": datetime.now().strftime("%H:%M:%S"), "msg": msg, "kind": kind}
-    logs.append(entry)
     try:
         print(f"[{entry['t']}] {msg}", flush=True)
     except UnicodeEncodeError:  # 일부 콘솔(cp949 등)에서 이모지 출력 불가
@@ -81,7 +66,7 @@ class Arduino:
         self.mock = mock
         self.ser = None
         self.lock = threading.Lock()
-        self.mock_state = {p: 0 for p in PINS}
+        self.mock_state = {LOCK_PIN: 0}
 
     @property
     def connected(self):
@@ -145,15 +130,6 @@ class Arduino:
         if op == "SET":
             self.mock_state[int(parts[1])] = int(parts[2])
             return f"OK SET {parts[1]} {parts[2]}"
-        if op == "PULSE":
-            pin, ms = int(parts[1]), int(parts[2])
-            self.mock_state[pin] = 1
-
-            def off():
-                time.sleep(ms / 1000)
-                self.mock_state[pin] = 0
-            threading.Thread(target=off, daemon=True).start()
-            return f"OK PULSE {pin} {ms}"
         if op == "GET":
             return "STATE " + ",".join(f"{p}:{v}" for p, v in self.mock_state.items())
         return "ERR UNKNOWN"
@@ -202,104 +178,35 @@ def auth_info():
     return jsonify(required=required, valid=valid)
 
 
-@app.get("/api/config")
-def config():
-    return jsonify(
-        pins=[{"pin": p, "name": n} for p, n in PINS.items()],
-        lockPin=LOCK_PIN,
-        unlockMs=UNLOCK_MS,
-    )
-
-
 @app.get("/api/status")
 def status():
     try:
         state = parse_state(arduino.send("GET"))
         return jsonify(ok=True, connected=True, mock=arduino.mock,
-                       port=arduino.port, state=state)
+                       open=bool(state.get(LOCK_PIN, 0)))
     except Exception as e:
-        return jsonify(ok=False, connected=False, mock=arduino.mock,
-                       port=arduino.port, error=str(e))
+        return jsonify(ok=False, connected=False, mock=arduino.mock, error=str(e))
 
 
-@app.get("/api/log")
-def get_log():
-    return jsonify(list(logs))
-
-
-@app.post("/api/pin")
-def set_pin():
-    data = request.get_json(force=True)
-    pin, value = int(data["pin"]), 1 if data.get("value") else 0
-    if pin not in PINS:
-        return fail(f"허용되지 않은 핀: {pin}", 400)
+def set_door(open_):
     try:
-        reply = arduino.send(f"SET {pin} {value}")
-        log(f"D{pin} ({PINS[pin]}) → {'HIGH' if value else 'LOW'}", "ok")
-        return jsonify(ok=True, reply=reply)
+        reply = arduino.send(f"SET {LOCK_PIN} {1 if open_ else 0}")
+        if not reply.startswith("OK"):
+            raise RuntimeError(f"아두이노 응답 오류: {reply}")
+        log("문 열기" if open_ else "문 닫기", "ok")
+        return jsonify(ok=True, open=open_)
     except Exception as e:
         return fail(e)
 
 
-@app.post("/api/pulse")
-def pulse():
-    data = request.get_json(force=True)
-    pin = int(data["pin"])
-    ms = max(10, min(int(data.get("ms", 500)), 60000))
-    if pin not in PINS:
-        return fail(f"허용되지 않은 핀: {pin}", 400)
-    try:
-        reply = arduino.send(f"PULSE {pin} {ms}")
-        log(f"D{pin} ({PINS[pin]}) 펄스 {ms}ms", "ok")
-        return jsonify(ok=True, reply=reply)
-    except Exception as e:
-        return fail(e)
+@app.post("/api/open")
+def door_open():
+    return set_door(True)
 
 
-@app.post("/api/unlock")
-def unlock():
-    data = request.get_json(silent=True) or {}
-    ms = max(100, min(int(data.get("ms", UNLOCK_MS)), 60000))
-    try:
-        reply = arduino.send(f"PULSE {LOCK_PIN} {ms}")
-        log(f"🔓 도어락 열림 ({ms / 1000:.1f}초)", "ok")
-        return jsonify(ok=True, reply=reply, ms=ms)
-    except Exception as e:
-        return fail(e)
-
-
-@app.post("/api/lock")
-def lock_now():
-    try:
-        reply = arduino.send(f"SET {LOCK_PIN} 0")
-        log("🔒 도어락 잠금", "ok")
-        return jsonify(ok=True, reply=reply)
-    except Exception as e:
-        return fail(e)
-
-
-@app.post("/api/alloff")
-def all_off():
-    try:
-        for p in PINS:
-            arduino.send(f"SET {p} 0")
-        log("모든 출력 OFF", "warn")
-        return jsonify(ok=True)
-    except Exception as e:
-        return fail(e)
-
-
-@app.post("/api/reconnect")
-def reconnect():
-    with arduino.lock:
-        if arduino.ser:
-            try:
-                arduino.ser.close()
-            except Exception:
-                pass
-            arduino.ser = None
-    ok = arduino.connect()
-    return jsonify(ok=ok)
+@app.post("/api/close")
+def door_close():
+    return set_door(False)
 
 
 if __name__ == "__main__":

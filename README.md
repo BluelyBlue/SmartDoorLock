@@ -25,7 +25,7 @@ DOOR_TOKEN=원하는비밀번호 python3 app.py
 
 - 포트는 `/dev/ttyACM*`, `/dev/ttyUSB*` 순으로 자동 탐색. 직접 지정: `--port /dev/ttyACM0`
 - 아두이노 없이 UI만 확인: `python3 app.py --mock`
-- 핀 이름 / 도어락 핀 / 기본 열림 시간은 `app.py` 상단 `PINS`, `LOCK_PIN`, `UNLOCK_MS`
+- 도어락 핀은 `app.py` 상단 `LOCK_PIN` (기본 D7)
 
 ## 3. 접속
 같은 네트워크의 PC에서 `http://<라즈베리파이 IP>:5000` (IP 확인: 파이에서 `hostname -I`)
@@ -60,11 +60,8 @@ bash setup_pi.sh
 ## API
 | 메서드 | 경로 | 본문 |
 |---|---|---|
-| GET | `/api/status` | – |
-| POST | `/api/unlock` | `{"ms": 3000}` |
-| POST | `/api/lock` | – |
-| POST | `/api/pin` | `{"pin": 13, "value": 1}` |
-| POST | `/api/pulse` | `{"pin": 6, "ms": 500}` |
-| POST | `/api/alloff` | – |
+| GET | `/api/status` | – (`{"connected": true, "open": false}`) |
+| POST | `/api/open` | – (도어락 핀 HIGH) |
+| POST | `/api/close` | – (도어락 핀 LOW) |
 
 `DOOR_TOKEN` 을 설정했다면 요청 헤더에 `X-Token: <비밀번호>` 를 넣어야 합니다.
