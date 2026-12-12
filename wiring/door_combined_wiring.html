@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>아두이노 우노 비밀번호 도어락 배선도 (16핀 1602 LCD · 3x4 키패드)</title>
+  <title>아두이노 우노 원격 디지털 도어락 배선도 (1602 LCD · 3x4 키패드 · RFID-RC522)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans KR -->
@@ -99,10 +99,10 @@
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
-            아두이노 우노 비밀번호 도어락 배선도
+            아두이노 우노 원격 디지털 도어락 배선도
           </h1>
           <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            16핀 일반형 1602 LCD (4비트) · 4x4 키패드 (3x4 모드) · 5V 능동부저 · SG90 서보모터 · 초기 PW <span class="font-mono-tech font-semibold text-teal-700">0822</span>
+            1602 LCD (4비트) · 3x4 키패드 (D4~D7 LCD 공유) · RFID-RC522 · 부저 · SG90 서보 · 문 열림 LED · USB 시리얼(라즈베리파이) · 초기 PW <span class="font-mono-tech font-semibold text-teal-700">0822</span>
           </p>
         </div>
       </div>
@@ -122,7 +122,10 @@
           4x4 키패드 (3x4)
         </button>
         <button data-filter="actuators" class="filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200">
-          부저 &amp; 서보
+          부저 · 서보 · LED
+        </button>
+        <button data-filter="rfid" class="filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200">
+          RFID-RC522
         </button>
       </div>
     </div>
@@ -163,8 +166,8 @@
       <!-- SVG Fritzing-Style Schematic Canvas -->
       <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
         <div id="svgScrollContainer" class="overflow-auto custom-scroll bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:18px_18px] p-2 sm:p-4">
-          <div id="svgZoomWrapper" class="mx-auto transition-all duration-200" style="width: 100%; max-width: 1200px;">
-            <svg id="wiringSvg" viewBox="0 0 1200 840" class="w-full h-auto block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="아두이노 우노 비밀번호 도어락 배선 회로도">
+          <div id="svgZoomWrapper" class="mx-auto transition-all duration-200" style="width: 100%; max-width: 1300px;">
+            <svg id="wiringSvg" viewBox="0 0 1300 1240" class="w-full h-auto block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="아두이노 우노 비밀번호 도어락 배선 회로도">
               <defs>
                 <!-- Soft shadow for physical modules -->
                 <filter id="moduleShadow" x="-6%" y="-6%" width="114%" height="116%">
@@ -292,21 +295,21 @@
                 <!-- 4. BREADBOARD POWER RAILS (HORIZONTAL +5V / -GND STRIPS) -->
                 <g id="comp-rails" filter="url(#moduleShadow)">
                   <!-- Breadboard White Strip Base -->
-                  <rect x="262" y="242" width="722" height="58" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+                  <rect x="262" y="242" width="1006" height="58" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
                   <!-- Subtle Header Label -->
                   <text x="623" y="237" text-anchor="middle" fill="#64748b" font-size="10.5" font-weight="700">
                     브레드보드 전원 레일 (공통 5V / GND 분배)
                   </text>
 
                   <!-- Top Strip: +5V Red Rail (y = 258) -->
-                  <line x1="274" y1="258" x2="972" y2="258" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+                  <line x1="274" y1="258" x2="1256" y2="258" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
                   <rect x="267" y="249" width="38" height="17" rx="4" fill="#fef2f2" stroke="#fca5a5" stroke-width="1" />
                   <text x="286" y="261" text-anchor="middle" fill="#dc2626" font-size="10" font-weight="700" class="font-mono-tech">+5V</text>
                   <rect x="822" y="248" width="90" height="16" rx="4" fill="#fef2f2" fill-opacity="0.92" />
                   <text x="867" y="259.5" text-anchor="middle" fill="#dc2626" font-size="10" font-weight="700">+ 5V 전원 라인</text>
 
                   <!-- Bottom Strip: -GND Dark Blue/Black Rail (y = 284) -->
-                  <line x1="274" y1="284" x2="972" y2="284" stroke="#1e3a8a" stroke-width="3" stroke-linecap="round" />
+                  <line x1="274" y1="284" x2="1256" y2="284" stroke="#1e3a8a" stroke-width="3" stroke-linecap="round" />
                   <rect x="267" y="275" width="38" height="17" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1" />
                   <text x="286" y="287" text-anchor="middle" fill="#1e3a8a" font-size="9.5" font-weight="700" class="font-mono-tech">-GND</text>
                   <rect x="822" y="275" width="94" height="16" rx="4" fill="#eff6ff" fill-opacity="0.92" />
@@ -336,7 +339,8 @@
                 </g>
 
                 <!-- 6. ARDUINO UNO R3 (CENTER-BOTTOM, EXACT PHYSICAL PIN ORDER) -->
-                <g id="comp-uno" filter="url(#moduleShadow)">
+                <!-- 우노는 아래로 230px 이동 (위쪽 배선 통로 확보) -->
+                <g id="comp-uno" filter="url(#moduleShadow)" transform="translate(0, 230)">
                   <!-- Silver USB-B Port (Left-Top) -->
                   <rect x="356" y="498" width="48" height="58" rx="4" fill="url(#metalGrad)" stroke="#64748b" stroke-width="1.5" />
                   <rect x="356" y="510" width="12" height="34" fill="#94a3b8" />
@@ -472,6 +476,50 @@
                   <text x="1048" y="693.5" fill="#334155" font-size="10" font-weight="600">갈색: GND (-)</text>
                 </g>
 
+                <!-- 9. 키패드 행 보호 저항 220Ω × 4 (D4~D7 을 LCD 와 공유하므로 필수) -->
+                <g id="comp-row-resistors">
+                  <text x="272" y="545" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="700">220Ω×4 행 보호</text>
+                  <g id="rowResistorsGroup"></g>
+                </g>
+
+                <!-- 10. USB 시리얼 안내 -->
+                <g id="comp-usb-note">
+                  <text x="258" y="752" text-anchor="middle" fill="#0f766e" font-size="10" font-weight="700">USB ↔ 라즈베리파이</text>
+                  <text x="258" y="766" text-anchor="middle" fill="#64748b" font-size="9">(D0/D1 시리얼, 9600bps)</text>
+                </g>
+
+                <!-- 11. RFID-RC522 모듈 (좌측 하단) -->
+                <g id="comp-rfid" filter="url(#moduleShadow)">
+                  <rect x="20" y="1092" width="216" height="128" rx="6" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2" />
+                  <!-- 안테나 코일 -->
+                  <rect x="44" y="1138" width="168" height="70" rx="10" fill="none" stroke="#fbbf24" stroke-width="2" stroke-opacity="0.85" />
+                  <rect x="54" y="1146" width="148" height="54" rx="8" fill="none" stroke="#fbbf24" stroke-width="2" stroke-opacity="0.65" />
+                  <rect x="64" y="1154" width="128" height="38" rx="6" fill="none" stroke="#fbbf24" stroke-width="2" stroke-opacity="0.45" />
+                  <text x="128" y="1171" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800" class="font-mono-tech">RFID-RC522</text>
+                  <text x="128" y="1186" text-anchor="middle" fill="#fde68a" font-size="9.5" font-weight="700">전원 3.3V 전용 (5V 금지)</text>
+                  <g id="rfidPinsGroup"></g>
+                </g>
+
+                <!-- 12. 문 열림 LED + 220Ω (우측 하단, A4) -->
+                <g id="comp-led" filter="url(#moduleShadow)">
+                  <text x="1170" y="958" text-anchor="middle" fill="#334155" font-size="12" font-weight="700">문 열림 LED (A4)</text>
+                  <!-- 220Ω 저항 -->
+                  <text x="1120" y="980" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="700">220Ω</text>
+                  <line x1="1090" y1="990" x2="1150" y2="990" stroke="#64748b" stroke-width="3.5" stroke-linecap="round" />
+                  <rect x="1100" y="983" width="40" height="14" rx="6" fill="#fde68a" stroke="#b45309" stroke-width="1.5" />
+                  <rect x="1106" y="983.5" width="4" height="13" fill="#dc2626" />
+                  <rect x="1113" y="983.5" width="4" height="13" fill="#dc2626" />
+                  <rect x="1120" y="983.5" width="4" height="13" fill="#78350f" />
+                  <rect x="1131" y="983.5" width="3.5" height="13" fill="#d97706" />
+                  <!-- LED 본체 -->
+                  <line x1="1190" y1="990" x2="1230" y2="990" stroke="#64748b" stroke-width="3.5" stroke-linecap="round" />
+                  <circle cx="1210" cy="990" r="13" fill="#ef4444" stroke="#991b1b" stroke-width="2" />
+                  <circle cx="1206" cy="985" r="4" fill="#fecaca" fill-opacity="0.8" />
+                  <line x1="1222" y1="978" x2="1222" y2="1002" stroke="#991b1b" stroke-width="2" />
+                  <text x="1192" y="1020" text-anchor="middle" fill="#dc2626" font-size="9" font-weight="700">+ 긴 다리</text>
+                  <text x="1232" y="1034" text-anchor="middle" fill="#1e3a8a" font-size="9" font-weight="700">− 짧은 다리</text>
+                </g>
+
               </g>
 
               <!-- ========================================================= -->
@@ -495,16 +543,18 @@
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-blue-600"></span>LCD 제어/데이터</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-emerald-600"></span>키패드 행(R1~R4)</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-purple-600"></span>키패드 열(C1~C3)</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-orange-500"></span>서보/부저 신호</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-orange-500"></span>서보/부저/LED 신호</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-cyan-500"></span>RFID (SPI)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-orange-700"></span>3.3V 전원</span>
           </div>
           <div class="text-slate-500">
-            미연결(NC): LCD 7~10번(D0~D3), 키패드 C4
+            미연결(NC): LCD 7~10번(D0~D3), 키패드 C4, RC522 IRQ · 남는 핀: A5
           </div>
         </div>
       </div>
 
       <!-- Beginner Quick-Check Tips -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5 text-xs">
         <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
           <div class="font-bold text-slate-800 mb-1">1. 가변저항이 없을 때</div>
           <p class="text-slate-600 leading-relaxed">
@@ -515,6 +565,18 @@
           <div class="font-bold text-slate-800 mb-1">2. 4x4 키패드 핀 방향</div>
           <p class="text-slate-600 leading-relaxed">
             키패드 앞면(숫자 보이는 면) 기준 왼쪽부터 <span class="font-mono-tech font-semibold">R1~R4, C1~C3</span> 7개만 꽂고 맨 오른쪽 <span class="font-mono-tech font-semibold text-red-600">C4</span>는 비워둡니다.
+          </p>
+        </div>
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 shadow-sm">
+          <div class="font-bold text-amber-900 mb-1">4. D4~D7 공유 + 220Ω 필수</div>
+          <p class="text-amber-900/80 leading-relaxed">
+            키패드 <span class="font-mono-tech font-semibold">R1~R4</span>는 LCD <span class="font-mono-tech font-semibold">D4~D7</span>과 같은 브레드보드 줄에 꽂되, <b>키패드 쪽 선에만</b> 220Ω을 하나씩 넣으세요. LCD 쪽은 저항 없이 직결합니다.
+          </p>
+        </div>
+        <div class="bg-red-50 border border-red-300 rounded-xl p-3 shadow-sm">
+          <div class="font-bold text-red-900 mb-1">5. RC522 전원은 3.3V</div>
+          <p class="text-red-900/80 leading-relaxed">
+            RC522 <span class="font-mono-tech font-semibold">3.3V</span> 핀은 아두이노 <span class="font-mono-tech font-semibold">3.3V</span>에 연결합니다. 5V에 꽂으면 모듈이 망가질 수 있습니다. <span class="font-mono-tech font-semibold">IRQ</span>는 비워둡니다.
           </p>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
@@ -534,7 +596,7 @@
           <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
             <span>배선 체크리스트</span>
             <span id="progressBadge" class="px-2 py-0.5 rounded-full text-xs font-mono-tech font-bold bg-teal-100 text-teal-800">
-              0 / 28 연결 완료
+              0 / 37 연결 완료
             </span>
           </h2>
           <button id="resetCheckBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 hover:text-slate-900 transition">
@@ -717,7 +779,7 @@
 
       // --- B. Breadboard Power Rail Tie-Point Holes ---
       const railHolesGroup = document.getElementById('railHolesGroup');
-      for (let x = 314; x <= 970; x += 14) {
+      for (let x = 314; x <= 1250; x += 14) {
         // Skip area behind text badges on right side (822..912)
         if (x >= 820 && x <= 914) continue;
         railHolesGroup.appendChild(createSvgEl('rect', {
@@ -727,6 +789,47 @@
           x: x - 2, y: 282, width: 4, height: 4, rx: 1, fill: '#0f172a', 'fill-opacity': '0.38'
         }));
       }
+
+      // --- B2. 키패드 행 보호 저항 220Ω × 4 (행 배선 y = 556, 574, 592, 610 위, x 258~312) ---
+      const rowResistorsGroup = document.getElementById('rowResistorsGroup');
+      [556, 574, 592, 610].forEach((y) => {
+        rowResistorsGroup.appendChild(createSvgEl('line', {
+          x1: 258, y1: y, x2: 312, y2: y, stroke: '#64748b', 'stroke-width': '3', 'stroke-linecap': 'round'
+        }));
+        rowResistorsGroup.appendChild(createSvgEl('rect', {
+          x: 268, y: y - 6, width: 34, height: 12, rx: 5, fill: '#fde68a', stroke: '#b45309', 'stroke-width': '1.2'
+        }));
+        [[273, '#dc2626'], [279, '#dc2626'], [285, '#78350f'], [294, '#d97706']].forEach(([bx, c]) => {
+          rowResistorsGroup.appendChild(createSvgEl('rect', { x: bx, y: y - 5.5, width: 3, height: 11, fill: c }));
+        });
+      });
+
+      // --- B3. RFID-RC522 8핀 헤더 (실물 순서: SDA SCK MOSI MISO IRQ GND RST 3.3V) ---
+      const rfidPins = ['SDA', 'SCK', 'MOSI', 'MISO', 'IRQ', 'GND', 'RST', '3.3V'];
+      const rfidPinsGroup = document.getElementById('rfidPinsGroup');
+      rfidPins.forEach((name, idx) => {
+        const x = 46 + idx * 22;
+        const isNc = name === 'IRQ';
+        rfidPinsGroup.appendChild(createSvgEl('circle', {
+          cx: x, cy: 1104, r: 4.8,
+          fill: isNc ? '#94a3b8' : '#facc15', stroke: isNc ? '#64748b' : '#a16207', 'stroke-width': '1.2'
+        }));
+        rfidPinsGroup.appendChild(createSvgEl('circle', { cx: x, cy: 1104, r: 2, fill: '#1e293b' }));
+        const lbl = createSvgEl('text', {
+          x, y: 1123, 'text-anchor': 'middle',
+          fill: isNc ? '#93c5fd' : (name === '3.3V' ? '#fdba74' : '#ffffff'),
+          'font-size': '7.6', 'font-weight': '700', class: 'font-mono-tech'
+        });
+        lbl.textContent = name;
+        rfidPinsGroup.appendChild(lbl);
+        if (isNc) {
+          const nc = createSvgEl('text', {
+            x, y: 1133, 'text-anchor': 'middle', fill: '#93c5fd', 'font-size': '7', 'font-weight': '700', class: 'font-mono-tech'
+          });
+          nc.textContent = 'NC';
+          rfidPinsGroup.appendChild(nc);
+        }
+      });
 
       // --- C. 4x4 Matrix Keypad Buttons & Bottom 8-Pin Connector ---
       const keypadLayout = [
@@ -939,8 +1042,15 @@
 
     /**
      * =========================================================================
-     * 2. COMPLETE WIRE DEFINITIONS (28 EXACT CONNECTIONS, ZERO LANE OVERLAP)
+     * 2. COMPLETE WIRE DEFINITIONS (37 CONNECTIONS)
      * =========================================================================
+     */
+    /*
+     * 좌표 기준
+     *   우노는 translate(0, 230) → 윗줄 헤더 핀 y = 710, 아랫줄 헤더 핀 y = 928
+     *   윗줄 x: GND 452, D13 474, D12 496, D11 518, D10 540, D9 562, D8 584, D7 618, D6 640, D5 662, D4 684, D3 706, D2 728
+     *   아랫줄 x: 3.3V 496, 5V 520, GND 544, GND 568, Vin 592, A0 628, A1 652, A2 676, A3 700, A4 724, A5 748
+     *   RC522 핀 (y 1104): SDA 46, SCK 68, MOSI 90, MISO 112, IRQ 134, GND 156, RST 178, 3.3V 200
      */
     const WIRE_DATA = [
       // --- SECTION 1: 전원 (5V / GND) ---
@@ -953,9 +1063,9 @@
         desc: '아두이노의 5V 전원을 브레드보드 빨간색(+) 전원 레일에 공급합니다.',
         color: '#dc2626',
         segments: [
-          [[520, 698], [520, 724], [326, 724], [326, 258]]
+          [[520, 928], [520, 956], [326, 956], [326, 258]]
         ],
-        endpoints: [[520, 698], [326, 258]]
+        endpoints: [[520, 928], [326, 258]]
       },
       {
         id: 'w_pwr_gnd',
@@ -966,9 +1076,9 @@
         desc: '아두이노의 접지(GND)를 브레드보드 파란색/검정색(-) 접지 레일에 연결합니다.',
         color: '#1e293b',
         segments: [
-          [[544, 698], [544, 738], [342, 738], [342, 284]]
+          [[544, 928], [544, 972], [342, 972], [342, 284]]
         ],
-        endpoints: [[544, 698], [342, 284]]
+        endpoints: [[544, 928], [342, 284]]
       },
 
       // --- SECTION 2: 1602 LCD (16핀 일반형, 4비트 모드) ---
@@ -1046,9 +1156,10 @@
         desc: '레지스터 선택(명령/데이터 구분) 신호선입니다. 코드: LiquidCrystal lcd(2, ...)',
         color: '#0d9488',
         segments: [
-          [[474, 177], [474, 326], [728, 326], [728, 480]]
+          // D6 선(x=726)과 겹치지 않도록 오른쪽(x=770)으로 돌아서 D2 로 내려감
+          [[474, 177], [474, 326], [770, 326], [770, 470], [728, 470], [728, 710]]
         ],
-        endpoints: [[474, 177], [728, 480]]
+        endpoints: [[474, 177], [728, 710]]
       },
       {
         id: 'w_lcd_rw',
@@ -1056,7 +1167,7 @@
         categories: ['lcd', 'power'],
         title: 'LCD 5번 (RW) ↔ -GND 라인',
         shortLabel: 'LCD 5 (RW) → -GND',
-        desc: '쓰기 전용 모드로 고정하기 위해 반드시 GND에 연결합니다.',
+        desc: '쓰기 전용 모드로 고정하기 위해 반드시 GND에 연결합니다. (D4~D7 공유가 안전한 이유: LCD가 데이터선을 구동하지 않음)',
         color: '#1e293b',
         segments: [
           [[502, 177], [502, 284]]
@@ -1069,64 +1180,64 @@
         categories: ['lcd'],
         title: 'LCD 6번 (E) ↔ 아두이노 D3',
         shortLabel: 'LCD 6 (E) → D3',
-        desc: '데이터 입력 활성화(Enable) 신호선입니다.',
+        desc: '데이터 입력 활성화(Enable) 신호선입니다. LCD는 이 핀에 펄스가 올 때만 D4~D7을 읽습니다.',
         color: '#0284c7',
         segments: [
-          [[530, 177], [530, 342], [706, 342], [706, 480]]
+          [[530, 177], [530, 342], [706, 342], [706, 710]]
         ],
-        endpoints: [[530, 177], [706, 480]]
+        endpoints: [[530, 177], [706, 710]]
       },
       {
         id: 'w_lcd_d4',
         group: 'lcd',
         categories: ['lcd'],
-        title: 'LCD 11번 (D4) ↔ 아두이노 D4',
+        title: 'LCD 11번 (D4) ↔ 아두이노 D4  (키패드 R1 공유)',
         shortLabel: 'LCD 11 (D4) → D4',
-        desc: '4비트 모드 데이터 핀 D4 (7~10번 D0~D3는 연결하지 않습니다).',
+        desc: '4비트 모드 데이터 핀 D4. 같은 줄에 키패드 R1(220Ω 경유)도 연결됩니다. LCD 쪽은 저항 없이 직결.',
         color: '#2563eb',
         segments: [
-          [[670, 177], [670, 358], [684, 358], [684, 480]]
+          [[670, 177], [670, 358], [684, 358], [684, 710]]
         ],
-        endpoints: [[670, 177], [684, 480]]
+        endpoints: [[670, 177], [684, 710]]
       },
       {
         id: 'w_lcd_d5',
         group: 'lcd',
         categories: ['lcd'],
-        title: 'LCD 12번 (D5) ↔ 아두이노 D5',
+        title: 'LCD 12번 (D5) ↔ 아두이노 D5  (키패드 R2 공유)',
         shortLabel: 'LCD 12 (D5) → D5',
-        desc: '4비트 모드 데이터 핀 D5입니다.',
+        desc: '4비트 모드 데이터 핀 D5. 같은 줄에 키패드 R2(220Ω 경유)도 연결됩니다.',
         color: '#4f46e5',
         segments: [
-          [[698, 177], [698, 374], [662, 374], [662, 480]]
+          [[698, 177], [698, 374], [662, 374], [662, 710]]
         ],
-        endpoints: [[698, 177], [662, 480]]
+        endpoints: [[698, 177], [662, 710]]
       },
       {
         id: 'w_lcd_d6',
         group: 'lcd',
         categories: ['lcd'],
-        title: 'LCD 13번 (D6) ↔ 아두이노 D6',
+        title: 'LCD 13번 (D6) ↔ 아두이노 D6  (키패드 R3 공유)',
         shortLabel: 'LCD 13 (D6) → D6',
-        desc: '4비트 모드 데이터 핀 D6입니다.',
+        desc: '4비트 모드 데이터 핀 D6. 같은 줄에 키패드 R3(220Ω 경유)도 연결됩니다.',
         color: '#7c3aed',
         segments: [
-          [[726, 177], [726, 390], [640, 390], [640, 480]]
+          [[726, 177], [726, 390], [640, 390], [640, 710]]
         ],
-        endpoints: [[726, 177], [640, 480]]
+        endpoints: [[726, 177], [640, 710]]
       },
       {
         id: 'w_lcd_d7',
         group: 'lcd',
         categories: ['lcd'],
-        title: 'LCD 14번 (D7) ↔ 아두이노 D7',
+        title: 'LCD 14번 (D7) ↔ 아두이노 D7  (키패드 R4 공유)',
         shortLabel: 'LCD 14 (D7) → D7',
-        desc: '4비트 모드 데이터 핀 D7입니다.',
+        desc: '4비트 모드 데이터 핀 D7. 같은 줄에 키패드 R4(220Ω 경유)도 연결됩니다.',
         color: '#0891b2',
         segments: [
-          [[754, 177], [754, 406], [618, 406], [618, 480]]
+          [[754, 177], [754, 406], [618, 406], [618, 710]]
         ],
-        endpoints: [[754, 177], [618, 480]]
+        endpoints: [[754, 177], [618, 710]]
       },
       {
         id: 'w_lcd_a',
@@ -1156,100 +1267,105 @@
         endpoints: [[810, 177], [810, 284]]
       },
 
-      // --- SECTION 3: 4x4 키패드 (3x4 모드, C4 미사용) ---
+      // --- SECTION 3: 키패드 (3x4 모드, C4 미사용) ---
+      // 행 R1~R4 → 220Ω → LCD D4~D7 선과 같은 줄 (점 = 연결점)
       {
         id: 'w_kp_r1',
         group: 'keypad',
         categories: ['keypad'],
-        title: '키패드 R1 (1행: 1,2,3) ↔ 아두이노 A0',
-        shortLabel: '키패드 R1 → A0',
-        desc: '아날로그 A0 핀을 디지털 입력으로 활용해 키패드 1행을 읽습니다.',
+        title: '키패드 R1 (1행: 1,2,3) → 220Ω → D4 줄 (LCD 11번과 공유)',
+        shortLabel: '키패드 R1 → 220Ω → D4 공유',
+        desc: '키패드 R1을 220Ω 저항을 거쳐 LCD D4 선과 같은 브레드보드 줄(아두이노 D4)에 연결합니다. 저항은 키패드 쪽에만 넣습니다.',
         color: '#16a34a',
         segments: [
-          [[57, 512], [57, 758], [628, 758], [628, 698]]
+          [[57, 512], [57, 610], [258, 610]],
+          [[312, 610], [684, 610]]
         ],
-        endpoints: [[57, 512], [628, 698]]
+        endpoints: [[57, 512], [684, 610]]
       },
       {
         id: 'w_kp_r2',
         group: 'keypad',
         categories: ['keypad'],
-        title: '키패드 R2 (2행: 4,5,6) ↔ 아두이노 A1',
-        shortLabel: '키패드 R2 → A1',
-        desc: '아두이노 A1 핀을 키패드 2행에 연결합니다.',
+        title: '키패드 R2 (2행: 4,5,6) → 220Ω → D5 줄 (LCD 12번과 공유)',
+        shortLabel: '키패드 R2 → 220Ω → D5 공유',
+        desc: '키패드 R2를 220Ω 저항을 거쳐 LCD D5 선과 같은 줄(아두이노 D5)에 연결합니다.',
         color: '#059669',
         segments: [
-          [[79, 512], [79, 774], [652, 774], [652, 698]]
+          [[79, 512], [79, 592], [258, 592]],
+          [[312, 592], [662, 592]]
         ],
-        endpoints: [[79, 512], [652, 698]]
+        endpoints: [[79, 512], [662, 592]]
       },
       {
         id: 'w_kp_r3',
         group: 'keypad',
         categories: ['keypad'],
-        title: '키패드 R3 (3행: 7,8,9) ↔ 아두이노 A2',
-        shortLabel: '키패드 R3 → A2',
-        desc: '아두이노 A2 핀을 키패드 3행에 연결합니다.',
+        title: '키패드 R3 (3행: 7,8,9) → 220Ω → D6 줄 (LCD 13번과 공유)',
+        shortLabel: '키패드 R3 → 220Ω → D6 공유',
+        desc: '키패드 R3을 220Ω 저항을 거쳐 LCD D6 선과 같은 줄(아두이노 D6)에 연결합니다.',
         color: '#65a30d',
         segments: [
-          [[101, 512], [101, 790], [676, 790], [676, 698]]
+          [[101, 512], [101, 574], [258, 574]],
+          [[312, 574], [640, 574]]
         ],
-        endpoints: [[101, 512], [676, 698]]
+        endpoints: [[101, 512], [640, 574]]
       },
       {
         id: 'w_kp_r4',
         group: 'keypad',
         categories: ['keypad'],
-        title: '키패드 R4 (4행: *,0,#) ↔ 아두이노 A3',
-        shortLabel: '키패드 R4 → A3',
-        desc: '아두이노 A3 핀을 키패드 4행에 연결합니다.',
+        title: '키패드 R4 (4행: *,0,#) → 220Ω → D7 줄 (LCD 14번과 공유)',
+        shortLabel: '키패드 R4 → 220Ω → D7 공유',
+        desc: '키패드 R4를 220Ω 저항을 거쳐 LCD D7 선과 같은 줄(아두이노 D7)에 연결합니다.',
         color: '#15803d',
         segments: [
-          [[123, 512], [123, 806], [700, 806], [700, 698]]
+          [[123, 512], [123, 556], [258, 556]],
+          [[312, 556], [618, 556]]
         ],
-        endpoints: [[123, 512], [700, 698]]
+        endpoints: [[123, 512], [618, 556]]
       },
       {
         id: 'w_kp_c1',
         group: 'keypad',
         categories: ['keypad'],
-        title: '키패드 C1 (1열: 1,4,7,*) ↔ 아두이노 D10',
-        shortLabel: '키패드 C1 → D10',
-        desc: '키패드 1열(5번째 핀)을 아두이노 D10에 연결합니다.',
+        title: '키패드 C1 (1열: 1,4,7,*) ↔ 아두이노 A0',
+        shortLabel: '키패드 C1 → A0',
+        desc: '키패드 1열(5번째 핀)을 아두이노 A0(디지털 핀으로 사용)에 연결합니다.',
         color: '#9333ea',
         segments: [
-          [[145, 512], [145, 564], [290, 564], [290, 422], [540, 422], [540, 480]]
+          [[145, 512], [145, 1032], [628, 1032], [628, 928]]
         ],
-        endpoints: [[145, 512], [540, 480]]
+        endpoints: [[145, 512], [628, 928]]
       },
       {
         id: 'w_kp_c2',
         group: 'keypad',
         categories: ['keypad'],
-        title: '키패드 C2 (2열: 2,5,8,0) ↔ 아두이노 D11',
-        shortLabel: '키패드 C2 → D11',
-        desc: '키패드 2열(6번째 핀)을 아두이노 D11에 연결합니다.',
+        title: '키패드 C2 (2열: 2,5,8,0) ↔ 아두이노 A1',
+        shortLabel: '키패드 C2 → A1',
+        desc: '키패드 2열(6번째 핀)을 아두이노 A1에 연결합니다.',
         color: '#c026d3',
         segments: [
-          [[167, 512], [167, 548], [274, 548], [274, 438], [518, 438], [518, 480]]
+          [[167, 512], [167, 1016], [652, 1016], [652, 928]]
         ],
-        endpoints: [[167, 512], [518, 480]]
+        endpoints: [[167, 512], [652, 928]]
       },
       {
         id: 'w_kp_c3',
         group: 'keypad',
         categories: ['keypad'],
-        title: '키패드 C3 (3열: 3,6,9,#) ↔ 아두이노 D12',
-        shortLabel: '키패드 C3 → D12',
-        desc: '키패드 3열(7번째 핀)을 아두이노 D12에 연결합니다. (8번째 핀 C4는 미연결)',
+        title: '키패드 C3 (3열: 3,6,9,#) ↔ 아두이노 A2',
+        shortLabel: '키패드 C3 → A2',
+        desc: '키패드 3열(7번째 핀)을 아두이노 A2에 연결합니다. (8번째 핀 C4는 미연결)',
         color: '#db2777',
         segments: [
-          [[189, 512], [189, 532], [258, 532], [258, 454], [496, 454], [496, 480]]
+          [[189, 512], [189, 1000], [676, 1000], [676, 928]]
         ],
-        endpoints: [[189, 512], [496, 480]]
+        endpoints: [[189, 512], [676, 928]]
       },
 
-      // --- SECTION 4: 5V 능동부저 & SG90 서보모터 ---
+      // --- SECTION 4: 부저 · 서보 · 문 열림 LED ---
       {
         id: 'w_buz_pos',
         group: 'actuators',
@@ -1259,9 +1375,9 @@
         desc: '디지털 HIGH/LOW 신호로 클릭음, 정답음(삐-삐-), 오답 경고음을 울립니다.',
         color: '#ec4899',
         segments: [
-          [[1105, 252], [1105, 436], [584, 436], [584, 480]]
+          [[1105, 252], [1105, 422], [584, 422], [584, 710]]
         ],
-        endpoints: [[1105, 252], [584, 480]]
+        endpoints: [[1105, 252], [584, 710]]
       },
       {
         id: 'w_buz_neg',
@@ -1272,9 +1388,9 @@
         desc: '능동부저의 음극(-) 다리를 브레드보드 GND 접지 레일에 연결합니다.',
         color: '#1e293b',
         segments: [
-          [[1065, 242], [1065, 284], [972, 284]]
+          [[1065, 242], [1065, 284]]
         ],
-        endpoints: [[1065, 242], [972, 284]]
+        endpoints: [[1065, 242], [1065, 284]]
       },
       {
         id: 'w_srv_sig',
@@ -1285,9 +1401,9 @@
         desc: 'PWM 신호로 서보모터 각도(문 열림 90° / 닫힘 0°)를 제어합니다.',
         color: '#f97316',
         segments: [
-          [[1020, 558], [992, 558], [992, 452], [562, 452], [562, 480]]
+          [[1020, 558], [1004, 558], [1004, 438], [562, 438], [562, 710]]
         ],
-        endpoints: [[1020, 558], [562, 480]]
+        endpoints: [[1020, 558], [562, 710]]
       },
       {
         id: 'w_srv_vcc',
@@ -1298,9 +1414,9 @@
         desc: '서보모터의 빨간색 전원선을 브레드보드 +5V 레일에 연결합니다.',
         color: '#dc2626',
         segments: [
-          [[1020, 586], [960, 586], [960, 258]]
+          [[1020, 586], [986, 586], [986, 258]]
         ],
-        endpoints: [[1020, 586], [960, 258]]
+        endpoints: [[1020, 586], [986, 258]]
       },
       {
         id: 'w_srv_gnd',
@@ -1311,17 +1427,138 @@
         desc: '서보모터의 갈색 접지선을 브레드보드 -GND 레일에 연결합니다.',
         color: '#78350f',
         segments: [
-          [[1020, 614], [942, 614], [942, 284]]
+          [[1020, 614], [970, 614], [970, 284]]
         ],
-        endpoints: [[1020, 614], [942, 284]]
+        endpoints: [[1020, 614], [970, 284]]
+      },
+      {
+        id: 'w_led_pos',
+        group: 'actuators',
+        categories: ['actuators'],
+        title: '아두이노 A4 → 220Ω → 문 열림 LED + (긴 다리)',
+        shortLabel: 'A4 → 220Ω → LED (+)',
+        desc: '문이 열려 있는 동안 LED를 켭니다. 220Ω 저항을 직렬로 넣어 전류를 제한합니다.',
+        color: '#f59e0b',
+        segments: [
+          [[724, 928], [724, 990], [1090, 990]],
+          [[1150, 990], [1190, 990]]
+        ],
+        endpoints: [[724, 928], [1190, 990]]
+      },
+      {
+        id: 'w_led_neg',
+        group: 'actuators',
+        categories: ['actuators', 'power'],
+        title: '문 열림 LED - (짧은 다리) ↔ -GND 라인',
+        shortLabel: 'LED (-) → -GND',
+        desc: 'LED의 음극(-, 짧은 다리, 테두리가 평평한 쪽)을 GND 레일에 연결합니다.',
+        color: '#1e293b',
+        segments: [
+          [[1230, 990], [1252, 990], [1252, 284]]
+        ],
+        endpoints: [[1230, 990], [1252, 284]]
+      },
+
+      // --- SECTION 5: RFID-RC522 (SPI + 3.3V) ---
+      {
+        id: 'w_rf_sda',
+        group: 'rfid',
+        categories: ['rfid'],
+        title: 'RC522 SDA(SS) ↔ 아두이노 D10',
+        shortLabel: 'RC522 SDA → D10',
+        desc: 'SPI 칩 선택(SS) 신호선입니다. 코드: MFRC522 rfid(10, A3)',
+        color: '#06b6d4',
+        segments: [
+          [[540, 710], [540, 634], [46, 634], [46, 1104]]
+        ],
+        endpoints: [[540, 710], [46, 1104]]
+      },
+      {
+        id: 'w_rf_sck',
+        group: 'rfid',
+        categories: ['rfid'],
+        title: 'RC522 SCK ↔ 아두이노 D13',
+        shortLabel: 'RC522 SCK → D13',
+        desc: 'SPI 클럭선입니다. D13은 하드웨어 SPI 고정 핀이라 다른 핀으로 바꿀 수 없습니다. (보드 L LED가 카드 읽을 때 깜빡일 수 있음)',
+        color: '#f59e0b',
+        segments: [
+          [[474, 710], [474, 682], [68, 682], [68, 1104]]
+        ],
+        endpoints: [[474, 710], [68, 1104]]
+      },
+      {
+        id: 'w_rf_mosi',
+        group: 'rfid',
+        categories: ['rfid'],
+        title: 'RC522 MOSI ↔ 아두이노 D11',
+        shortLabel: 'RC522 MOSI → D11',
+        desc: 'SPI 데이터 출력(아두이노 → RC522)선입니다. D11 고정 핀입니다.',
+        color: '#8b5cf6',
+        segments: [
+          [[518, 710], [518, 650], [90, 650], [90, 1104]]
+        ],
+        endpoints: [[518, 710], [90, 1104]]
+      },
+      {
+        id: 'w_rf_miso',
+        group: 'rfid',
+        categories: ['rfid'],
+        title: 'RC522 MISO ↔ 아두이노 D12',
+        shortLabel: 'RC522 MISO → D12',
+        desc: 'SPI 데이터 입력(RC522 → 아두이노)선입니다. D12 고정 핀입니다.',
+        color: '#f43f5e',
+        segments: [
+          [[496, 710], [496, 666], [112, 666], [112, 1104]]
+        ],
+        endpoints: [[496, 710], [112, 1104]]
+      },
+      {
+        id: 'w_rf_3v3',
+        group: 'rfid',
+        categories: ['rfid', 'power'],
+        title: 'RC522 3.3V ↔ 아두이노 3.3V  (5V 금지!)',
+        shortLabel: 'RC522 3.3V → 3.3V',
+        desc: 'RC522는 3.3V 전용입니다. 반드시 아두이노 3.3V 핀에 연결하세요. 5V 레일에 연결하면 모듈이 손상될 수 있습니다.',
+        color: '#c2410c',
+        segments: [
+          [[496, 928], [496, 1048], [200, 1048], [200, 1104]]
+        ],
+        endpoints: [[496, 928], [200, 1104]]
+      },
+      {
+        id: 'w_rf_gnd',
+        group: 'rfid',
+        categories: ['rfid', 'power'],
+        title: 'RC522 GND ↔ 아두이노 GND (아랫줄 두 번째 GND)',
+        shortLabel: 'RC522 GND → GND',
+        desc: 'RC522 접지선입니다. 우노 아랫줄의 두 번째 GND 핀을 사용합니다.',
+        color: '#334155',
+        segments: [
+          [[568, 928], [568, 1064], [156, 1064], [156, 1104]]
+        ],
+        endpoints: [[568, 928], [156, 1104]]
+      },
+      {
+        id: 'w_rf_rst',
+        group: 'rfid',
+        categories: ['rfid'],
+        title: 'RC522 RST ↔ 아두이노 A3',
+        shortLabel: 'RC522 RST → A3',
+        desc: 'RC522 리셋 핀입니다. A3를 디지털 출력으로 사용합니다. (IRQ 핀은 연결하지 않음)',
+        color: '#64748b',
+        segments: [
+          [[700, 928], [700, 1080], [178, 1080], [178, 1104]]
+        ],
+        endpoints: [[700, 928], [178, 1104]]
       }
     ];
 
     const CHECKLIST_GROUPS = [
       { key: 'power',     label: '1단계 · 전원 분배 (5V / GND)', badgeColor: 'bg-red-50 text-red-700 border-red-200' },
       { key: 'lcd',       label: '2단계 · 1602 LCD (16핀 일반형)', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
-      { key: 'keypad',    label: '3단계 · 4x4 키패드 (3x4 모드)', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-      { key: 'actuators', label: '4단계 · 5V 능동부저 & 서보모터', badgeColor: 'bg-orange-50 text-orange-700 border-orange-200' }
+      { key: 'keypad',    label: '3단계 · 키패드 (행은 220Ω 거쳐 D4~D7 공유)', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      { key: 'actuators', label: '4단계 · 부저 · 서보 · 문 열림 LED', badgeColor: 'bg-orange-50 text-orange-700 border-orange-200' },
+      { key: 'rfid',      label: '5단계 · RFID-RC522 (3.3V · SPI)', badgeColor: 'bg-cyan-50 text-cyan-700 border-cyan-200' }
     ];
 
     /**
@@ -1719,7 +1956,7 @@
       document.getElementById('progressBar').style.width = `${pct}%`;
 
       if (done === total) {
-        showToast('축하합니다! 모든 배선(28개) 연결을 완료했습니다.');
+        showToast(`축하합니다! 모든 배선(${total}개) 연결을 완료했습니다.`);
       }
     }
 
@@ -1783,9 +2020,9 @@
         zoomLabel.textContent = `${state.zoom}%`;
         if (state.zoom === 100) {
           zoomWrapper.style.width = '100%';
-          zoomWrapper.style.maxWidth = '1200px';
+          zoomWrapper.style.maxWidth = '1300px';
         } else {
-          const pxWidth = Math.round(1200 * (state.zoom / 100));
+          const pxWidth = Math.round(1300 * (state.zoom / 100));
           zoomWrapper.style.maxWidth = 'none';
           zoomWrapper.style.width = `${pxWidth}px`;
         }
