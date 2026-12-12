@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>아두이노 우노 비밀번호 도어락 배선도 (16핀 1602 LCD · 3x4 키패드)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Animated dash effect for active/hovered wires */
+    @keyframes wireFlow {
+      from {
+        stroke-dashoffset: 28;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    .wire-flow-active {
+      animation: wireFlow 0.75s linear infinite;
+    }
+
+    /* Subtle pulse for highlighted endpoint pins */
+    @keyframes pinPulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.95;
+      }
+      50% {
+        transform: scale(1.45);
+        opacity: 0.45;
+      }
+    }
+
+    .pin-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pinPulse 1.1s ease-in-out infinite;
+    }
+
+    /* Clean thin scrollbar for checklist */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* SVG crisp text rendering */
+    svg text {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Wire transitions */
+    .wire-group {
+      transition: opacity 0.2s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Circuit Icon -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+            <rect x="9" y="9" width="6" height="6" />
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            아두이노 우노 비밀번호 도어락 배선도
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            16핀 일반형 1602 LCD (4비트) · 4x4 키패드 (3x4 모드) · 5V 능동부저 · SG90 서보모터 · 초기 PW <span class="font-mono-tech font-semibold text-teal-700">0822</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Category Filter Buttons -->
+      <div class="flex flex-wrap items-center gap-1.5" id="filterBar" role="tablist" aria-label="배선 카테고리 필터">
+        <button data-filter="all" class="filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-slate-900 text-white shadow-sm">
+          전체 보기
+        </button>
+        <button data-filter="power" class="filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200">
+          전원 (5V/GND)
+        </button>
+        <button data-filter="lcd" class="filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200">
+          1602 LCD
+        </button>
+        <button data-filter="keypad" class="filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200">
+          4x4 키패드 (3x4)
+        </button>
+        <button data-filter="actuators" class="filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200">
+          부저 &amp; 서보
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row gap-4">
+
+    <!-- Left/Center: Schematic Viewer Panel -->
+    <section class="flex-1 min-w-0 flex flex-col gap-3">
+
+      <!-- Active Wire Detail Banner -->
+      <div id="detailBanner" class="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-h-[60px] transition-colors">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="detailColorDot" class="w-3.5 h-3.5 rounded-full bg-slate-300 ring-4 ring-slate-100 shrink-0"></span>
+          <div class="min-w-0">
+            <div id="detailTitle" class="text-sm sm:text-base font-bold text-slate-800 truncate">
+              배선이나 우측 체크리스트 항목을 클릭하거나 마우스를 올려보세요
+            </div>
+            <div id="detailDesc" class="text-xs text-slate-500 mt-0.5">
+              상단 필터 버튼을 누르면 부품별로 필요한 선만 선명하게 강조되어 초보자도 순서대로 쉽게 연결할 수 있습니다.
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+          <button id="clearSelectionBtn" class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            선택 해제
+          </button>
+          <div class="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200">
+            <button id="zoomOutBtn" title="축소" class="px-2 py-1 text-xs font-bold text-slate-600 hover:bg-white hover:text-slate-900 rounded-md transition">−</button>
+            <span id="zoomLabel" class="px-2 text-xs font-mono-tech text-slate-600">100%</span>
+            <button id="zoomInBtn" title="확대" class="px-2 py-1 text-xs font-bold text-slate-600 hover:bg-white hover:text-slate-900 rounded-md transition">+</button>
+            <button id="zoomResetBtn" title="화면 맞춤" class="px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white hover:text-slate-900 rounded-md transition">맞춤</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SVG Fritzing-Style Schematic Canvas -->
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+        <div id="svgScrollContainer" class="overflow-auto custom-scroll bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:18px_18px] p-2 sm:p-4">
+          <div id="svgZoomWrapper" class="mx-auto transition-all duration-200" style="width: 100%; max-width: 1200px;">
+            <svg id="wiringSvg" viewBox="0 0 1200 840" class="w-full h-auto block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="아두이노 우노 비밀번호 도어락 배선 회로도">
+              <defs>
+                <!-- Soft shadow for physical modules -->
+                <filter id="moduleShadow" x="-6%" y="-6%" width="114%" height="116%">
+                  <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.12" />
+                </filter>
+
+                <!-- Glow filter for highlighted wire -->
+                <filter id="wireGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="3.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+
+                <!-- Diagonal cross-hatch pattern for disabled 4th keypad column -->
+                <pattern id="disabledHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#94a3b8" stroke-width="2" stroke-opacity="0.45" />
+                </pattern>
+
+                <!-- LCD screen backlight gradient -->
+                <linearGradient id="lcdScreenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#9fe029" />
+                  <stop offset="100%" stop-color="#84cc16" />
+                </linearGradient>
+
+                <!-- Arduino PCB gradient -->
+                <linearGradient id="unoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#0e8490" />
+                  <stop offset="100%" stop-color="#096672" />
+                </linearGradient>
+
+                <!-- Servo blue gradient -->
+                <linearGradient id="servoGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#3b82f6" />
+                  <stop offset="100%" stop-color="#1d4ed8" />
+                </linearGradient>
+
+                <!-- Metallic USB/Jack gradient -->
+                <linearGradient id="metalGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#e2e8f0" />
+                  <stop offset="50%" stop-color="#cbd5e1" />
+                  <stop offset="100%" stop-color="#94a3b8" />
+                </linearGradient>
+              </defs>
+
+              <!-- ========================================================= -->
+              <!-- LAYER 1: HARDWARE COMPONENTS (Static Fritzing-style Art)  -->
+              <!-- ========================================================= -->
+              <g id="componentsLayer">
+
+                <!-- 1. 1602 LCD MODULE (16-PIN STANDARD, 4-BIT MODE) -->
+                <g id="comp-lcd" filter="url(#moduleShadow)">
+                  <!-- PCB Base -->
+                  <rect x="345" y="20" width="510" height="166" rx="8" fill="#15803d" stroke="#14532d" stroke-width="2" />
+                  <!-- 4 Corner Mounting Holes -->
+                  <circle cx="359" cy="34" r="6" fill="#f8fafc" stroke="#eab308" stroke-width="2" />
+                  <circle cx="841" cy="34" r="6" fill="#f8fafc" stroke="#eab308" stroke-width="2" />
+                  <circle cx="359" cy="172" r="6" fill="#f8fafc" stroke="#eab308" stroke-width="2" />
+                  <circle cx="841" cy="172" r="6" fill="#f8fafc" stroke="#eab308" stroke-width="2" />
+
+                  <!-- Title Tag on PCB -->
+                  <text x="600" y="34" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="700" letter-spacing="0.5">
+                    1602 LCD 모듈 (16핀 일반형 · 4비트 모드)
+                  </text>
+
+                  <!-- Black Metal Bezel -->
+                  <rect x="374" y="40" width="452" height="94" rx="5" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" />
+                  <!-- Green Backlit Screen -->
+                  <rect x="386" y="48" width="428" height="78" rx="3" fill="url(#lcdScreenGrad)" stroke="#4d7c0f" stroke-width="1.5" />
+
+                  <!-- Subtle 16x2 character cell grid hint -->
+                  <g fill="#4d7c0f" fill-opacity="0.1">
+                    <rect x="404" y="57" width="392" height="26" rx="2" />
+                    <rect x="404" y="90" width="392" height="26" rx="2" />
+                  </g>
+
+                  <!-- LCD Displayed Text -->
+                  <text x="414" y="77" fill="#1a2e05" font-size="22" font-weight="700" class="font-mono-tech" letter-spacing="2.2">Enter Password:</text>
+                  <text x="414" y="110" fill="#1a2e05" font-size="22" font-weight="700" class="font-mono-tech" letter-spacing="2.2">Input: 08**</text>
+
+                  <!-- 16 Bottom Pins Header Strip (populated cleanly via JS too or inline) -->
+                  <rect x="377" y="168" width="446" height="18" rx="3" fill="#0f172a" fill-opacity="0.35" />
+                  <g id="lcdPinsGroup"></g>
+                </g>
+
+                <!-- 2. 10kΩ POTENTIOMETER (NEAR LCD LEFT) -->
+                <g id="comp-pot" filter="url(#moduleShadow)">
+                  <text x="296" y="82" text-anchor="middle" fill="#334155" font-size="11.5" font-weight="700">10kΩ 가변저항</text>
+                  <text x="296" y="96" text-anchor="middle" fill="#64748b" font-size="10">(LCD 명암 조절)</text>
+                  <!-- Blue Trimpot Body -->
+                  <rect x="268" y="103" width="56" height="54" rx="6" fill="#0284c7" stroke="#0369a1" stroke-width="2" />
+                  <!-- White Rotary Knob -->
+                  <circle cx="296" cy="130" r="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+                  <!-- Screwdriver Cross Slot -->
+                  <rect x="293" y="118" width="6" height="24" rx="1.5" fill="#94a3b8" />
+                  <rect x="284" y="127" width="24" height="6" rx="1.5" fill="#94a3b8" />
+                  <!-- 3 Metal Leads -->
+                  <line x1="280" y1="157" x2="280" y2="172" stroke="#64748b" stroke-width="3.5" stroke-linecap="round" />
+                  <line x1="296" y1="157" x2="296" y2="172" stroke="#64748b" stroke-width="3.5" stroke-linecap="round" />
+                  <line x1="312" y1="157" x2="312" y2="172" stroke="#64748b" stroke-width="3.5" stroke-linecap="round" />
+                  <!-- Pin Number Labels -->
+                  <text x="275" y="169" text-anchor="end" fill="#475569" font-size="9" font-weight="700">1</text>
+                  <text x="296" y="153" text-anchor="middle" fill="#e0f2fe" font-size="8.5" font-weight="700">2</text>
+                  <text x="317" y="169" text-anchor="start" fill="#475569" font-size="9" font-weight="700">3</text>
+                </g>
+
+                <!-- 3. 220Ω RESISTOR (RED-RED-BROWN-GOLD, NEAR LCD PIN 15) -->
+                <g id="comp-resistor" filter="url(#moduleShadow)">
+                  <text x="872" y="197" text-anchor="middle" fill="#334155" font-size="11" font-weight="700">220Ω 저항</text>
+                  <!-- Metallic Leads -->
+                  <line x1="830" y1="214" x2="910" y2="214" stroke="#64748b" stroke-width="3.5" stroke-linecap="round" />
+                  <!-- Resistor Ceramic Body -->
+                  <rect x="844" y="205" width="52" height="18" rx="7" fill="#fde68a" stroke="#b45309" stroke-width="1.5" />
+                  <!-- Color Bands: Red, Red, Brown, Gold -->
+                  <rect x="852" y="205.5" width="5" height="17" fill="#dc2626" />
+                  <rect x="861" y="205.5" width="5" height="17" fill="#dc2626" />
+                  <rect x="870" y="205.5" width="5" height="17" fill="#78350f" />
+                  <rect x="884" y="205.5" width="4.5" height="17" fill="#d97706" />
+                  <!-- Terminal Pads -->
+                  <circle cx="830" cy="214" r="3" fill="#475569" />
+                  <circle cx="910" cy="214" r="3" fill="#475569" />
+                </g>
+
+                <!-- 4. BREADBOARD POWER RAILS (HORIZONTAL +5V / -GND STRIPS) -->
+                <g id="comp-rails" filter="url(#moduleShadow)">
+                  <!-- Breadboard White Strip Base -->
+                  <rect x="262" y="242" width="722" height="58" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+                  <!-- Subtle Header Label -->
+                  <text x="623" y="237" text-anchor="middle" fill="#64748b" font-size="10.5" font-weight="700">
+                    브레드보드 전원 레일 (공통 5V / GND 분배)
+                  </text>
+
+                  <!-- Top Strip: +5V Red Rail (y = 258) -->
+                  <line x1="274" y1="258" x2="972" y2="258" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+                  <rect x="267" y="249" width="38" height="17" rx="4" fill="#fef2f2" stroke="#fca5a5" stroke-width="1" />
+                  <text x="286" y="261" text-anchor="middle" fill="#dc2626" font-size="10" font-weight="700" class="font-mono-tech">+5V</text>
+                  <rect x="822" y="248" width="90" height="16" rx="4" fill="#fef2f2" fill-opacity="0.92" />
+                  <text x="867" y="259.5" text-anchor="middle" fill="#dc2626" font-size="10" font-weight="700">+ 5V 전원 라인</text>
+
+                  <!-- Bottom Strip: -GND Dark Blue/Black Rail (y = 284) -->
+                  <line x1="274" y1="284" x2="972" y2="284" stroke="#1e3a8a" stroke-width="3" stroke-linecap="round" />
+                  <rect x="267" y="275" width="38" height="17" rx="4" fill="#eff6ff" stroke="#93c5fd" stroke-width="1" />
+                  <text x="286" y="287" text-anchor="middle" fill="#1e3a8a" font-size="9.5" font-weight="700" class="font-mono-tech">-GND</text>
+                  <rect x="822" y="275" width="94" height="16" rx="4" fill="#eff6ff" fill-opacity="0.92" />
+                  <text x="869" y="286.5" text-anchor="middle" fill="#1e3a8a" font-size="10" font-weight="700">- GND 접지 라인</text>
+
+                  <!-- Breadboard Tie-Point Holes (generated in JS for crisp uniformity) -->
+                  <g id="railHolesGroup"></g>
+                </g>
+
+                <!-- 5. 4x4 MATRIX KEYPAD MODULE (USED AS 3x4) -->
+                <g id="comp-keypad" filter="url(#moduleShadow)">
+                  <text x="134" y="212" text-anchor="middle" fill="#334155" font-size="12.5" font-weight="700">4x4 키패드 모듈</text>
+                  <!-- Outer Membrane Housing -->
+                  <rect x="24" y="222" width="220" height="278" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+                  <!-- Top Badge: 3x4 Mode -->
+                  <rect x="44" y="232" width="180" height="22" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1" />
+                  <text x="134" y="247" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="700">3x4 모드 (A~D 열 미사용)</text>
+
+                  <!-- 4x4 Button Grid (populated by JS) -->
+                  <g id="keypadButtonsGroup"></g>
+
+                  <!-- Ribbon Tail & 8-Pin Connector Header -->
+                  <rect x="46" y="458" width="176" height="42" rx="4" fill="#334155" stroke="#475569" stroke-width="1" />
+                  <rect x="46" y="494" width="176" height="24" rx="4" fill="#0f172a" />
+                  <!-- Keypad 8 Pins (populated by JS) -->
+                  <g id="keypadPinsGroup"></g>
+                </g>
+
+                <!-- 6. ARDUINO UNO R3 (CENTER-BOTTOM, EXACT PHYSICAL PIN ORDER) -->
+                <g id="comp-uno" filter="url(#moduleShadow)">
+                  <!-- Silver USB-B Port (Left-Top) -->
+                  <rect x="356" y="498" width="48" height="58" rx="4" fill="url(#metalGrad)" stroke="#64748b" stroke-width="1.5" />
+                  <rect x="356" y="510" width="12" height="34" fill="#94a3b8" />
+                  <text x="378" y="531" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="700">USB</text>
+
+                  <!-- Black DC Power Jack (Left-Bottom) -->
+                  <rect x="360" y="630" width="46" height="42" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" />
+                  <text x="383" y="654" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="600">DC</text>
+
+                  <!-- Main Teal PCB -->
+                  <rect x="380" y="470" width="452" height="238" rx="8" fill="url(#unoGrad)" stroke="#064e56" stroke-width="2" />
+                  <!-- Inner White Silkscreen Accent -->
+                  <rect x="388" y="478" width="436" height="222" rx="5" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.2" />
+
+                  <!-- Mounting Holes -->
+                  <circle cx="422" cy="492" r="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+                  <circle cx="814" cy="492" r="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+                  <circle cx="430" cy="686" r="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+                  <circle cx="814" cy="686" r="5" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+
+                  <!-- Reset Button -->
+                  <rect x="394" y="484" width="18" height="18" rx="3" fill="#cbd5e1" stroke="#475569" stroke-width="1" />
+                  <circle cx="403" cy="493" r="5.5" fill="#ef4444" stroke="#991b1b" stroke-width="1" />
+                  <text x="403" y="512" text-anchor="middle" fill="#ccfbf1" font-size="7.5" font-weight="700">RST</text>
+
+                  <!-- Board Silkscreen Branding -->
+                  <g transform="translate(442, 540)">
+                    <text x="0" y="0" fill="#ffffff" font-size="19" font-weight="800" letter-spacing="1.2">ARDUINO</text>
+                    <text x="108" y="0" fill="#99f6e4" font-size="19" font-weight="700">UNO</text>
+                    <text x="155" y="-2" fill="#ccfbf1" font-size="10.5" font-weight="700">R3</text>
+                    <text x="0" y="15" fill="#99f6e4" font-size="9.5" font-weight="600" letter-spacing="0.4">DIGITAL (PWM~)</text>
+                  </g>
+
+                  <!-- Status LEDs -->
+                  <g transform="translate(446, 578)">
+                    <circle cx="0" cy="0" r="3.5" fill="#22c55e" stroke="#14532d" stroke-width="0.8" />
+                    <text x="8" y="3" fill="#ccfbf1" font-size="8.5" font-weight="600">ON</text>
+                    <circle cx="34" cy="0" r="3.5" fill="#f59e0b" stroke="#78350f" stroke-width="0.8" />
+                    <text x="42" y="3" fill="#ccfbf1" font-size="8.5" font-weight="600">L</text>
+                    <circle cx="62" cy="0" r="3.5" fill="#fbbf24" stroke="#78350f" stroke-width="0.8" />
+                    <text x="70" y="3" fill="#ccfbf1" font-size="8.5" font-weight="600">TX/RX</text>
+                  </g>
+
+                  <!-- Crystal Oscillator -->
+                  <rect x="446" y="600" width="32" height="14" rx="7" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
+                  <text x="462" y="610" text-anchor="middle" fill="#334155" font-size="7" font-weight="700">16MHz</text>
+
+                  <!-- ATmega328P MCU DIP-28 Chip -->
+                  <g transform="translate(566, 580)">
+                    <rect x="0" y="0" width="184" height="44" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="1.5" />
+                    <path d="M 0 15 A 7 7 0 0 1 0 29" fill="#0f172a" stroke="#475569" stroke-width="1" />
+                    <text x="94" y="26" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" class="font-mono-tech">ATMEGA328P-PU</text>
+                  </g>
+
+                  <!-- Section Silkscreen Labels for Bottom Headers -->
+                  <text x="544" y="662" text-anchor="middle" fill="#99f6e4" font-size="9" font-weight="700" letter-spacing="0.6">POWER</text>
+                  <text x="688" y="662" text-anchor="middle" fill="#99f6e4" font-size="9" font-weight="700" letter-spacing="0.6">ANALOG IN</text>
+
+                  <!-- Top & Bottom Female Header Sockets (populated cleanly via JS) -->
+                  <g id="unoHeadersGroup"></g>
+                </g>
+
+                <!-- 7. 5V ACTIVE BUZZER (TOP-RIGHT) -->
+                <g id="comp-buzzer" filter="url(#moduleShadow)">
+                  <text x="1085" y="106" text-anchor="middle" fill="#334155" font-size="12.5" font-weight="700">5V 능동부저</text>
+                  <text x="1085" y="120" text-anchor="middle" fill="#64748b" font-size="10">(극성 주의: + / -)</text>
+
+                  <!-- Leads (Left: - short leg, Right: + long leg) -->
+                  <line x1="1065" y1="210" x2="1065" y2="242" stroke="#64748b" stroke-width="4" stroke-linecap="round" />
+                  <line x1="1105" y1="210" x2="1105" y2="252" stroke="#64748b" stroke-width="4" stroke-linecap="round" />
+
+                  <!-- Cylindrical Black Housing -->
+                  <circle cx="1085" cy="172" r="44" fill="#1e293b" stroke="#0f172a" stroke-width="2.5" />
+                  <circle cx="1085" cy="172" r="36" fill="none" stroke="#334155" stroke-width="1.5" />
+                  <!-- Sound Emission Hole -->
+                  <circle cx="1085" cy="172" r="11" fill="#0f172a" stroke="#64748b" stroke-width="2" />
+                  <circle cx="1085" cy="172" r="5" fill="#94a3b8" />
+                  <!-- Molded Polarity Symbols -->
+                  <text x="1106" y="160" text-anchor="middle" fill="#f87171" font-size="16" font-weight="800">+</text>
+                  <text x="1064" y="160" text-anchor="middle" fill="#94a3b8" font-size="16" font-weight="800">−</text>
+
+                  <!-- Clear Leg Labels -->
+                  <rect x="1008" y="220" width="50" height="30" rx="5" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" />
+                  <text x="1033" y="233" text-anchor="middle" fill="#1e3a8a" font-size="10" font-weight="700">- 핀</text>
+                  <text x="1033" y="245" text-anchor="middle" fill="#64748b" font-size="8.5">(짧은 다리)</text>
+
+                  <rect x="1113" y="224" width="54" height="30" rx="5" fill="#fef2f2" stroke="#fca5a5" stroke-width="1" />
+                  <text x="1140" y="237" text-anchor="middle" fill="#dc2626" font-size="10" font-weight="700">+ 핀</text>
+                  <text x="1140" y="249" text-anchor="middle" fill="#991b1b" font-size="8.5">(긴 다리)</text>
+                </g>
+
+                <!-- 8. SG90 MICRO SERVO MOTOR (BOTTOM-RIGHT) -->
+                <g id="comp-servo" filter="url(#moduleShadow)">
+                  <text x="1095" y="486" text-anchor="middle" fill="#334155" font-size="12.5" font-weight="700">SG90 서보모터</text>
+                  <text x="1095" y="500" text-anchor="middle" fill="#64748b" font-size="10">(문 열림 90° / 닫힘 0°)</text>
+
+                  <!-- Mounting Tabs -->
+                  <rect x="1028" y="534" width="134" height="14" rx="3" fill="#1e40af" stroke="#1e3a8a" stroke-width="1.5" />
+                  <circle cx="1037" cy="541" r="3" fill="#f8fafc" />
+                  <circle cx="1153" cy="541" r="3" fill="#f8fafc" />
+
+                  <!-- Blue Main Body -->
+                  <rect x="1044" y="520" width="102" height="114" rx="6" fill="url(#servoGrad)" stroke="#1e3a8a" stroke-width="2" />
+                  <!-- Label Sticker on Servo -->
+                  <rect x="1055" y="558" width="80" height="48" rx="4" fill="#eff6ff" fill-opacity="0.92" />
+                  <text x="1095" y="576" text-anchor="middle" fill="#1e3a8a" font-size="11" font-weight="800">Micro Servo</text>
+                  <text x="1095" y="592" text-anchor="middle" fill="#2563eb" font-size="13" font-weight="800" class="font-mono-tech">SG90</text>
+
+                  <!-- Top Gear Cap & White Servo Horn -->
+                  <circle cx="1095" cy="520" r="18" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5" />
+                  <g transform="translate(1095, 520) rotate(-25)">
+                    <path d="M -8 -7 L 42 -4.5 A 4.5 4.5 0 0 1 42 4.5 L -8 7 A 8 8 0 1 1 -8 -7 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+                    <circle cx="0" cy="0" r="4.5" fill="#cbd5e1" stroke="#64748b" stroke-width="1" />
+                    <circle cx="15" cy="0" r="1.5" fill="#64748b" />
+                    <circle cx="24" cy="0" r="1.5" fill="#64748b" />
+                    <circle cx="33" cy="0" r="1.5" fill="#64748b" />
+                  </g>
+
+                  <!-- Cable Exit Grommet on Left Side -->
+                  <rect x="1032" y="550" width="12" height="72" rx="3" fill="#1e293b" />
+                  <!-- Short Colored Lead Stubs & Labels -->
+                  <line x1="1020" y1="558" x2="1032" y2="558" stroke="#f97316" stroke-width="4" stroke-linecap="round" />
+                  <line x1="1020" y1="586" x2="1032" y2="586" stroke="#dc2626" stroke-width="4" stroke-linecap="round" />
+                  <line x1="1020" y1="614" x2="1032" y2="614" stroke="#78350f" stroke-width="4" stroke-linecap="round" />
+
+                  <!-- Wire Legend Box right below Servo -->
+                  <rect x="1024" y="644" width="142" height="58" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+                  <circle cx="1038" cy="658" r="4" fill="#f97316" />
+                  <text x="1048" y="661.5" fill="#334155" font-size="10" font-weight="600">주황: 신호선 (D9)</text>
+                  <circle cx="1038" cy="674" r="4" fill="#dc2626" />
+                  <text x="1048" y="677.5" fill="#334155" font-size="10" font-weight="600">빨강: VCC (+5V)</text>
+                  <circle cx="1038" cy="690" r="4" fill="#78350f" />
+                  <text x="1048" y="693.5" fill="#334155" font-size="10" font-weight="600">갈색: GND (-)</text>
+                </g>
+
+              </g>
+
+              <!-- ========================================================= -->
+              <!-- LAYER 2: ORTHOGONAL INTERACTIVE WIRES (Rendered by JS)    -->
+              <!-- ========================================================= -->
+              <g id="wiresLayer"></g>
+
+              <!-- ========================================================= -->
+              <!-- LAYER 3: ACTIVE HIGHLIGHT OVERLAY (Always on Top)         -->
+              <!-- ========================================================= -->
+              <g id="highlightLayer" pointer-events="none"></g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Bottom Legend Strip inside Schematic Card -->
+        <div class="bg-slate-50 border-t border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-red-600"></span>+5V 전원</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-slate-800"></span>GND 접지</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-blue-600"></span>LCD 제어/데이터</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-emerald-600"></span>키패드 행(R1~R4)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-purple-600"></span>키패드 열(C1~C3)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-orange-500"></span>서보/부저 신호</span>
+          </div>
+          <div class="text-slate-500">
+            미연결(NC): LCD 7~10번(D0~D3), 키패드 C4
+          </div>
+        </div>
+      </div>
+
+      <!-- Beginner Quick-Check Tips -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+          <div class="font-bold text-slate-800 mb-1">1. 가변저항이 없을 때</div>
+          <p class="text-slate-600 leading-relaxed">
+            10kΩ 가변저항이 없다면 LCD 3번(<span class="font-mono-tech font-semibold">V0</span>)과 <span class="font-mono-tech font-semibold">GND</span> 사이에 1kΩ~2kΩ 고정저항을 연결하세요.
+          </p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+          <div class="font-bold text-slate-800 mb-1">2. 4x4 키패드 핀 방향</div>
+          <p class="text-slate-600 leading-relaxed">
+            키패드 앞면(숫자 보이는 면) 기준 왼쪽부터 <span class="font-mono-tech font-semibold">R1~R4, C1~C3</span> 7개만 꽂고 맨 오른쪽 <span class="font-mono-tech font-semibold text-red-600">C4</span>는 비워둡니다.
+          </p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+          <div class="font-bold text-slate-800 mb-1">3. 5V 능동부저 극성</div>
+          <p class="text-slate-600 leading-relaxed">
+            긴 다리(<span class="font-mono-tech font-semibold text-red-600">+</span>)를 아두이노 <span class="font-mono-tech font-semibold">D8</span>, 짧은 다리(<span class="font-mono-tech font-semibold text-blue-900">-</span>)를 <span class="font-mono-tech font-semibold">GND</span>에 연결해야 소리가 납니다.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Interactive Pin Checklist -->
+    <aside class="w-full lg:w-[370px] xl:w-[400px] shrink-0 bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col overflow-hidden lg:max-h-[calc(100vh-110px)] lg:sticky lg:top-[84px]">
+      <!-- Checklist Header & Progress -->
+      <div class="p-4 border-b border-slate-200 bg-slate-50/70">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <span>배선 체크리스트</span>
+            <span id="progressBadge" class="px-2 py-0.5 rounded-full text-xs font-mono-tech font-bold bg-teal-100 text-teal-800">
+              0 / 28 연결 완료
+            </span>
+          </h2>
+          <button id="resetCheckBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 hover:text-slate-900 transition">
+            초기화
+          </button>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="mt-2.5 w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-teal-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- Dim Completed Option -->
+        <label class="mt-2.5 flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input type="checkbox" id="dimCompletedToggle" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+          <span>체크 완료된 배선은 회로도에서 흐리게 표시</span>
+        </label>
+      </div>
+
+      <!-- Scrollable Checklist Body -->
+      <div id="checklistContainer" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-4">
+        <!-- Populated dynamically by JavaScript -->
+      </div>
+    </aside>
+  </main>
+
+  <!-- Non-blocking Toast Message Box (replaces alert/confirm) -->
+  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toastText" class="bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * ARDUINO UNO PASSWORD DOOR LOCK INTERACTIVE WIRING SCHEMATIC
+     * 100% Pin-Accurate Fritzing-Style SVG + Step-by-Step Checklist
+     * =========================================================================
+     */
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    /**
+     * Helper to create an SVG element with attributes.
+     */
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [key, val] of Object.entries(attrs)) {
+        el.setAttribute(key, val);
+      }
+      return el;
+    }
+
+    /**
+     * Converts an array of orthogonal waypoints [[x, y], ...] into a crisp
+     * SVG path string with smooth rounded 90-degree corners.
+     */
+    function buildRoundedOrthoPath(points, radius = 8) {
+      if (!points || points.length < 2) return '';
+      if (points.length === 2) {
+        return `M ${points[0][0]} ${points[0][1]} L ${points[1][0]} ${points[1][1]}`;
+      }
+
+      let d = `M ${points[0][0]} ${points[0][1]}`;
+      for (let i = 1; i < points.length - 1; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        const next = points[i + 1];
+
+        const dx1 = curr[0] - prev[0];
+        const dy1 = curr[1] - prev[1];
+        const len1 = Math.hypot(dx1, dy1);
+
+        const dx2 = next[0] - curr[0];
+        const dy2 = next[1] - curr[1];
+        const len2 = Math.hypot(dx2, dy2);
+
+        const r = Math.min(radius, len1 / 2, len2 / 2);
+
+        const startX = curr[0] - (dx1 / len1) * r;
+        const startY = curr[1] - (dy1 / len1) * r;
+        const endX = curr[0] + (dx2 / len2) * r;
+        const endY = curr[1] + (dy2 / len2) * r;
+
+        d += ` L ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${curr[0]} ${curr[1]} ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+      }
+
+      const last = points[points.length - 1];
+      d += ` L ${last[0]} ${last[1]}`;
+      return d;
+    }
+
+    /**
+     * =========================================================================
+     * 1. RENDER DETAILED HARDWARE PIN HEADERS & BUTTONS
+     * =========================================================================
+     */
+    function renderHardwareDetails() {
+      // --- A. 1602 LCD 16 Bottom Pins (x = 390 + i * 28, y = 177 pad / 186 wire edge) ---
+      const lcdPins = [
+        { num: 1, name: 'VSS', nc: false },
+        { num: 2, name: 'VDD', nc: false },
+        { num: 3, name: 'V0',  nc: false },
+        { num: 4, name: 'RS',  nc: false },
+        { num: 5, name: 'RW',  nc: false },
+        { num: 6, name: 'E',   nc: false },
+        { num: 7, name: 'D0',  nc: true  },
+        { num: 8, name: 'D1',  nc: true  },
+        { num: 9, name: 'D2',  nc: true  },
+        { num: 10, name: 'D3', nc: true  },
+        { num: 11, name: 'D4', nc: false },
+        { num: 12, name: 'D5', nc: false },
+        { num: 13, name: 'D6', nc: false },
+        { num: 14, name: 'D7', nc: false },
+        { num: 15, name: 'A',  nc: false },
+        { num: 16, name: 'K',  nc: false }
+      ];
+
+      const lcdPinsGroup = document.getElementById('lcdPinsGroup');
+      lcdPins.forEach((pin, idx) => {
+        const x = 390 + idx * 28;
+        // Pin number label
+        const numText = createSvgEl('text', {
+          x,
+          y: 148,
+          'text-anchor': 'middle',
+          fill: pin.nc ? '#86efac' : '#dcfce7',
+          'fill-opacity': pin.nc ? '0.6' : '1',
+          'font-size': '8.5',
+          'font-weight': '600',
+          class: 'font-mono-tech'
+        });
+        numText.textContent = pin.num;
+        lcdPinsGroup.appendChild(numText);
+
+        // Pin name label
+        const nameText = createSvgEl('text', {
+          x,
+          y: 161,
+          'text-anchor': 'middle',
+          fill: pin.nc ? '#bbf7d0' : '#ffffff',
+          'fill-opacity': pin.nc ? '0.55' : '1',
+          'font-size': '9',
+          'font-weight': '700',
+          class: 'font-mono-tech'
+        });
+        nameText.textContent = pin.name;
+        lcdPinsGroup.appendChild(nameText);
+
+        // Gold solder pad
+        lcdPinsGroup.appendChild(createSvgEl('circle', {
+          cx: x,
+          cy: 177,
+          r: 5.2,
+          fill: pin.nc ? '#94a3b8' : '#facc15',
+          stroke: pin.nc ? '#64748b' : '#a16207',
+          'stroke-width': '1.2'
+        }));
+        lcdPinsGroup.appendChild(createSvgEl('circle', {
+          cx: x,
+          cy: 177,
+          r: 2.2,
+          fill: '#1e293b'
+        }));
+
+        // Subtle "NC" label below unused D0~D3 pins
+        if (pin.nc) {
+          const ncTag = createSvgEl('text', {
+            x,
+            y: 199,
+            'text-anchor': 'middle',
+            fill: '#94a3b8',
+            'font-size': '8.5',
+            'font-weight': '700',
+            class: 'font-mono-tech'
+          });
+          ncTag.textContent = 'NC';
+          lcdPinsGroup.appendChild(ncTag);
+        }
+      });
+
+      // --- B. Breadboard Power Rail Tie-Point Holes ---
+      const railHolesGroup = document.getElementById('railHolesGroup');
+      for (let x = 314; x <= 970; x += 14) {
+        // Skip area behind text badges on right side (822..912)
+        if (x >= 820 && x <= 914) continue;
+        railHolesGroup.appendChild(createSvgEl('rect', {
+          x: x - 2, y: 256, width: 4, height: 4, rx: 1, fill: '#991b1b', 'fill-opacity': '0.38'
+        }));
+        railHolesGroup.appendChild(createSvgEl('rect', {
+          x: x - 2, y: 282, width: 4, height: 4, rx: 1, fill: '#0f172a', 'fill-opacity': '0.38'
+        }));
+      }
+
+      // --- C. 4x4 Matrix Keypad Buttons & Bottom 8-Pin Connector ---
+      const keypadLayout = [
+        ['1', '2', '3', 'A'],
+        ['4', '5', '6', 'B'],
+        ['7', '8', '9', 'C'],
+        ['*', '0', '#', 'D']
+      ];
+      const keypadButtonsGroup = document.getElementById('keypadButtonsGroup');
+      const colX = [42, 90, 138, 186];
+      const rowY = [264, 312, 360, 408];
+
+      keypadLayout.forEach((row, rIdx) => {
+        row.forEach((label, cIdx) => {
+          const isUnusedCol = cIdx === 3;
+          const x = colX[cIdx];
+          const y = rowY[rIdx];
+          const isSpecial = label === '*' || label === '#';
+
+          const fillColor = isUnusedCol
+            ? '#334155'
+            : (isSpecial ? '#0f766e' : '#2563eb');
+          const strokeColor = isUnusedCol
+            ? '#64748b'
+            : (isSpecial ? '#14b8a6' : '#60a5fa');
+
+          keypadButtonsGroup.appendChild(createSvgEl('rect', {
+            x,
+            y,
+            width: 38,
+            height: 38,
+            rx: 6,
+            fill: fillColor,
+            'fill-opacity': isUnusedCol ? '0.45' : '0.92',
+            stroke: strokeColor,
+            'stroke-width': '1.5'
+          }));
+
+          const btnTxt = createSvgEl('text', {
+            x: x + 19,
+            y: y + 25,
+            'text-anchor': 'middle',
+            fill: isUnusedCol ? '#94a3b8' : '#ffffff',
+            'font-size': '16',
+            'font-weight': '700',
+            class: 'font-mono-tech'
+          });
+          btnTxt.textContent = label;
+          keypadButtonsGroup.appendChild(btnTxt);
+        });
+      });
+
+      // Cross-hatch overlay on 4th column (A, B, C, D)
+      keypadButtonsGroup.appendChild(createSvgEl('rect', {
+        x: 181,
+        y: 259,
+        width: 48,
+        height: 192,
+        rx: 7,
+        fill: 'url(#disabledHatch)',
+        stroke: '#94a3b8',
+        'stroke-width': '1.5',
+        'stroke-dasharray': '4 3'
+      }));
+
+      // Keypad 8-Pin Connector (R1..R4, C1..C4)
+      const keypadPinNames = ['R1', 'R2', 'R3', 'R4', 'C1', 'C2', 'C3', 'C4'];
+      const keypadPinsGroup = document.getElementById('keypadPinsGroup');
+      keypadPinNames.forEach((name, idx) => {
+        const x = 57 + idx * 22;
+        const isC4 = name === 'C4';
+
+        // Vertical trace line
+        keypadPinsGroup.appendChild(createSvgEl('line', {
+          x1: x, y1: 458, x2: x, y2: 494,
+          stroke: isC4 ? '#64748b' : '#94a3b8',
+          'stroke-width': '1.5',
+          'stroke-dasharray': isC4 ? '2 2' : 'none'
+        }));
+
+        // Label
+        const lbl = createSvgEl('text', {
+          x,
+          y: 488,
+          'text-anchor': 'middle',
+          fill: isC4 ? '#f87171' : '#f8fafc',
+          'font-size': '9.5',
+          'font-weight': '700',
+          class: 'font-mono-tech'
+        });
+        lbl.textContent = name;
+        keypadPinsGroup.appendChild(lbl);
+
+        // Pin socket
+        keypadPinsGroup.appendChild(createSvgEl('rect', {
+          x: x - 4, y: 500, width: 8, height: 12, rx: 1.5,
+          fill: isC4 ? '#475569' : '#e2e8f0',
+          stroke: '#0f172a',
+          'stroke-width': '1'
+        }));
+
+        // Red X & "미연결" on C4
+        if (isC4) {
+          keypadPinsGroup.appendChild(createSvgEl('line', {
+            x1: x - 6, y1: 520, x2: x + 6, y2: 532,
+            stroke: '#ef4444', 'stroke-width': '2.5', 'stroke-linecap': 'round'
+          }));
+          keypadPinsGroup.appendChild(createSvgEl('line', {
+            x1: x + 6, y1: 520, x2: x - 6, y2: 532,
+            stroke: '#ef4444', 'stroke-width': '2.5', 'stroke-linecap': 'round'
+          }));
+          const ncLabel = createSvgEl('text', {
+            x: x,
+            y: 546,
+            'text-anchor': 'middle',
+            fill: '#dc2626',
+            'font-size': '9.5',
+            'font-weight': '700'
+          });
+          ncLabel.textContent = '미연결';
+          keypadPinsGroup.appendChild(ncLabel);
+        }
+      });
+
+      // --- D. Arduino Uno R3 Top & Bottom Female Pin Headers (EXACT Real Physical Order) ---
+      const unoHeadersGroup = document.getElementById('unoHeadersGroup');
+
+      // Top Header Left Group: GND, 13, 12, 11, 10, 9, 8
+      const topLeftPins = [
+        { label: 'GND', x: 452 },
+        { label: '13',  x: 474 },
+        { label: '12',  x: 496 },
+        { label: '11',  x: 518 },
+        { label: '10',  x: 540 },
+        { label: '9',   x: 562 },
+        { label: '8',   x: 584 }
+      ];
+      // Top Header Right Group: 7, 6, 5, 4, 3, 2, 1, 0
+      const topRightPins = [
+        { label: '7', x: 618 },
+        { label: '6', x: 640 },
+        { label: '5', x: 662 },
+        { label: '4', x: 684 },
+        { label: '3', x: 706 },
+        { label: '2', x: 728 },
+        { label: '1', x: 750 },
+        { label: '0', x: 772 }
+      ];
+
+      // Black header plastic housings (top)
+      unoHeadersGroup.appendChild(createSvgEl('rect', { x: 441, y: 473, width: 154, height: 15, rx: 2, fill: '#0f172a' }));
+      unoHeadersGroup.appendChild(createSvgEl('rect', { x: 607, y: 473, width: 176, height: 15, rx: 2, fill: '#0f172a' }));
+
+      [...topLeftPins, ...topRightPins].forEach((p) => {
+        unoHeadersGroup.appendChild(createSvgEl('rect', {
+          x: p.x - 4, y: 476.5, width: 8, height: 8, rx: 1, fill: '#334155', stroke: '#94a3b8', 'stroke-width': '0.7'
+        }));
+        const lbl = createSvgEl('text', {
+          x: p.x,
+          y: 502,
+          'text-anchor': 'middle',
+          fill: '#ffffff',
+          'font-size': p.label === 'GND' ? '8.5' : '9.8',
+          'font-weight': '700',
+          class: 'font-mono-tech'
+        });
+        lbl.textContent = p.label;
+        unoHeadersGroup.appendChild(lbl);
+      });
+
+      // Bottom Header Left Group: 3.3V, 5V, GND, GND, Vin
+      const botLeftPins = [
+        { label: '3.3V', x: 496 },
+        { label: '5V',   x: 520 },
+        { label: 'GND',  x: 544 },
+        { label: 'GND',  x: 568 },
+        { label: 'Vin',  x: 592 }
+      ];
+      // Bottom Header Right Group: A0, A1, A2, A3, A4, A5
+      const botRightPins = [
+        { label: 'A0', x: 628 },
+        { label: 'A1', x: 652 },
+        { label: 'A2', x: 676 },
+        { label: 'A3', x: 700 },
+        { label: 'A4', x: 724 },
+        { label: 'A5', x: 748 }
+      ];
+
+      // Black header plastic housings (bottom)
+      unoHeadersGroup.appendChild(createSvgEl('rect', { x: 484, y: 690, width: 120, height: 15, rx: 2, fill: '#0f172a' }));
+      unoHeadersGroup.appendChild(createSvgEl('rect', { x: 616, y: 690, width: 144, height: 15, rx: 2, fill: '#0f172a' }));
+
+      [...botLeftPins, ...botRightPins].forEach((p) => {
+        unoHeadersGroup.appendChild(createSvgEl('rect', {
+          x: p.x - 4, y: 693.5, width: 8, height: 8, rx: 1, fill: '#334155', stroke: '#94a3b8', 'stroke-width': '0.7'
+        }));
+        const lbl = createSvgEl('text', {
+          x: p.x,
+          y: 682,
+          'text-anchor': 'middle',
+          fill: '#ffffff',
+          'font-size': p.label.length >= 3 ? '8.5' : '9.5',
+          'font-weight': '700',
+          class: 'font-mono-tech'
+        });
+        lbl.textContent = p.label;
+        unoHeadersGroup.appendChild(lbl);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 2. COMPLETE WIRE DEFINITIONS (28 EXACT CONNECTIONS, ZERO LANE OVERLAP)
+     * =========================================================================
+     */
+    const WIRE_DATA = [
+      // --- SECTION 1: 전원 (5V / GND) ---
+      {
+        id: 'w_pwr_5v',
+        group: 'power',
+        categories: ['power'],
+        title: '아두이노 5V ↔ 브레드보드 +5V 라인',
+        shortLabel: '아두이노 5V → +5V 레일',
+        desc: '아두이노의 5V 전원을 브레드보드 빨간색(+) 전원 레일에 공급합니다.',
+        color: '#dc2626',
+        segments: [
+          [[520, 698], [520, 724], [326, 724], [326, 258]]
+        ],
+        endpoints: [[520, 698], [326, 258]]
+      },
+      {
+        id: 'w_pwr_gnd',
+        group: 'power',
+        categories: ['power'],
+        title: '아두이노 GND ↔ 브레드보드 -GND 라인',
+        shortLabel: '아두이노 GND → -GND 레일',
+        desc: '아두이노의 접지(GND)를 브레드보드 파란색/검정색(-) 접지 레일에 연결합니다.',
+        color: '#1e293b',
+        segments: [
+          [[544, 698], [544, 738], [342, 738], [342, 284]]
+        ],
+        endpoints: [[544, 698], [342, 284]]
+      },
+
+      // --- SECTION 2: 1602 LCD (16핀 일반형, 4비트 모드) ---
+      {
+        id: 'w_lcd_vss',
+        group: 'lcd',
+        categories: ['lcd', 'power'],
+        title: 'LCD 1번 (VSS) ↔ -GND 라인',
+        shortLabel: 'LCD 1 (VSS) → -GND',
+        desc: 'LCD 모듈의 전원 접지(GND) 핀입니다.',
+        color: '#1e293b',
+        segments: [
+          [[390, 177], [390, 284]]
+        ],
+        endpoints: [[390, 177], [390, 284]]
+      },
+      {
+        id: 'w_lcd_vdd',
+        group: 'lcd',
+        categories: ['lcd', 'power'],
+        title: 'LCD 2번 (VDD) ↔ +5V 라인',
+        shortLabel: 'LCD 2 (VDD) → +5V',
+        desc: 'LCD 모듈의 5V 동작 전원(+) 핀입니다.',
+        color: '#dc2626',
+        segments: [
+          [[418, 177], [418, 258]]
+        ],
+        endpoints: [[418, 177], [418, 258]]
+      },
+      {
+        id: 'w_pot_5v',
+        group: 'lcd',
+        categories: ['lcd', 'power'],
+        title: '10kΩ 가변저항 1번(왼쪽) ↔ +5V 라인',
+        shortLabel: '가변저항 1번 → +5V',
+        desc: '명암 조절용 가변저항의 한쪽 끝 핀에 5V를 연결합니다.',
+        color: '#dc2626',
+        segments: [
+          [[280, 172], [280, 258]]
+        ],
+        endpoints: [[280, 172], [280, 258]]
+      },
+      {
+        id: 'w_lcd_v0',
+        group: 'lcd',
+        categories: ['lcd'],
+        title: 'LCD 3번 (V0) ↔ 10kΩ 가변저항 2번(가운데)',
+        shortLabel: 'LCD 3 (V0) → 가변저항 가운데',
+        desc: '가변저항을 돌려 글자가 선명하게 보이도록 명암(Contrast)을 조절합니다.',
+        color: '#d97706',
+        segments: [
+          [[446, 177], [446, 214], [296, 214], [296, 172]]
+        ],
+        endpoints: [[446, 177], [296, 172]]
+      },
+      {
+        id: 'w_pot_gnd',
+        group: 'lcd',
+        categories: ['lcd', 'power'],
+        title: '10kΩ 가변저항 3번(오른쪽) ↔ -GND 라인',
+        shortLabel: '가변저항 3번 → -GND',
+        desc: '명암 조절용 가변저항의 반대쪽 끝 핀을 GND에 연결합니다.',
+        color: '#1e293b',
+        segments: [
+          [[312, 172], [312, 284]]
+        ],
+        endpoints: [[312, 172], [312, 284]]
+      },
+      {
+        id: 'w_lcd_rs',
+        group: 'lcd',
+        categories: ['lcd'],
+        title: 'LCD 4번 (RS) ↔ 아두이노 D2',
+        shortLabel: 'LCD 4 (RS) → D2',
+        desc: '레지스터 선택(명령/데이터 구분) 신호선입니다. 코드: LiquidCrystal lcd(2, ...)',
+        color: '#0d9488',
+        segments: [
+          [[474, 177], [474, 326], [728, 326], [728, 480]]
+        ],
+        endpoints: [[474, 177], [728, 480]]
+      },
+      {
+        id: 'w_lcd_rw',
+        group: 'lcd',
+        categories: ['lcd', 'power'],
+        title: 'LCD 5번 (RW) ↔ -GND 라인',
+        shortLabel: 'LCD 5 (RW) → -GND',
+        desc: '쓰기 전용 모드로 고정하기 위해 반드시 GND에 연결합니다.',
+        color: '#1e293b',
+        segments: [
+          [[502, 177], [502, 284]]
+        ],
+        endpoints: [[502, 177], [502, 284]]
+      },
+      {
+        id: 'w_lcd_e',
+        group: 'lcd',
+        categories: ['lcd'],
+        title: 'LCD 6번 (E) ↔ 아두이노 D3',
+        shortLabel: 'LCD 6 (E) → D3',
+        desc: '데이터 입력 활성화(Enable) 신호선입니다.',
+        color: '#0284c7',
+        segments: [
+          [[530, 177], [530, 342], [706, 342], [706, 480]]
+        ],
+        endpoints: [[530, 177], [706, 480]]
+      },
+      {
+        id: 'w_lcd_d4',
+        group: 'lcd',
+        categories: ['lcd'],
+        title: 'LCD 11번 (D4) ↔ 아두이노 D4',
+        shortLabel: 'LCD 11 (D4) → D4',
+        desc: '4비트 모드 데이터 핀 D4 (7~10번 D0~D3는 연결하지 않습니다).',
+        color: '#2563eb',
+        segments: [
+          [[670, 177], [670, 358], [684, 358], [684, 480]]
+        ],
+        endpoints: [[670, 177], [684, 480]]
+      },
+      {
+        id: 'w_lcd_d5',
+        group: 'lcd',
+        categories: ['lcd'],
+        title: 'LCD 12번 (D5) ↔ 아두이노 D5',
+        shortLabel: 'LCD 12 (D5) → D5',
+        desc: '4비트 모드 데이터 핀 D5입니다.',
+        color: '#4f46e5',
+        segments: [
+          [[698, 177], [698, 374], [662, 374], [662, 480]]
+        ],
+        endpoints: [[698, 177], [662, 480]]
+      },
+      {
+        id: 'w_lcd_d6',
+        group: 'lcd',
+        categories: ['lcd'],
+        title: 'LCD 13번 (D6) ↔ 아두이노 D6',
+        shortLabel: 'LCD 13 (D6) → D6',
+        desc: '4비트 모드 데이터 핀 D6입니다.',
+        color: '#7c3aed',
+        segments: [
+          [[726, 177], [726, 390], [640, 390], [640, 480]]
+        ],
+        endpoints: [[726, 177], [640, 480]]
+      },
+      {
+        id: 'w_lcd_d7',
+        group: 'lcd',
+        categories: ['lcd'],
+        title: 'LCD 14번 (D7) ↔ 아두이노 D7',
+        shortLabel: 'LCD 14 (D7) → D7',
+        desc: '4비트 모드 데이터 핀 D7입니다.',
+        color: '#0891b2',
+        segments: [
+          [[754, 177], [754, 406], [618, 406], [618, 480]]
+        ],
+        endpoints: [[754, 177], [618, 480]]
+      },
+      {
+        id: 'w_lcd_a',
+        group: 'lcd',
+        categories: ['lcd', 'power'],
+        title: 'LCD 15번 (A / LED+) ↔ 220Ω 저항 ↔ +5V 라인',
+        shortLabel: 'LCD 15 (A) → 220Ω → +5V',
+        desc: '백라이트 LED 과전류 보호를 위해 220Ω 저항을 직렬로 거쳐 5V에 연결합니다.',
+        color: '#e11d48',
+        segments: [
+          [[782, 177], [782, 214], [830, 214]],
+          [[910, 214], [910, 258]]
+        ],
+        endpoints: [[782, 177], [910, 258]]
+      },
+      {
+        id: 'w_lcd_k',
+        group: 'lcd',
+        categories: ['lcd', 'power'],
+        title: 'LCD 16번 (K / LED-) ↔ -GND 라인',
+        shortLabel: 'LCD 16 (K) → -GND',
+        desc: 'LCD 백라이트 LED의 음극(-) 접지 핀입니다.',
+        color: '#1e293b',
+        segments: [
+          [[810, 177], [810, 284]]
+        ],
+        endpoints: [[810, 177], [810, 284]]
+      },
+
+      // --- SECTION 3: 4x4 키패드 (3x4 모드, C4 미사용) ---
+      {
+        id: 'w_kp_r1',
+        group: 'keypad',
+        categories: ['keypad'],
+        title: '키패드 R1 (1행: 1,2,3) ↔ 아두이노 A0',
+        shortLabel: '키패드 R1 → A0',
+        desc: '아날로그 A0 핀을 디지털 입력으로 활용해 키패드 1행을 읽습니다.',
+        color: '#16a34a',
+        segments: [
+          [[57, 512], [57, 758], [628, 758], [628, 698]]
+        ],
+        endpoints: [[57, 512], [628, 698]]
+      },
+      {
+        id: 'w_kp_r2',
+        group: 'keypad',
+        categories: ['keypad'],
+        title: '키패드 R2 (2행: 4,5,6) ↔ 아두이노 A1',
+        shortLabel: '키패드 R2 → A1',
+        desc: '아두이노 A1 핀을 키패드 2행에 연결합니다.',
+        color: '#059669',
+        segments: [
+          [[79, 512], [79, 774], [652, 774], [652, 698]]
+        ],
+        endpoints: [[79, 512], [652, 698]]
+      },
+      {
+        id: 'w_kp_r3',
+        group: 'keypad',
+        categories: ['keypad'],
+        title: '키패드 R3 (3행: 7,8,9) ↔ 아두이노 A2',
+        shortLabel: '키패드 R3 → A2',
+        desc: '아두이노 A2 핀을 키패드 3행에 연결합니다.',
+        color: '#65a30d',
+        segments: [
+          [[101, 512], [101, 790], [676, 790], [676, 698]]
+        ],
+        endpoints: [[101, 512], [676, 698]]
+      },
+      {
+        id: 'w_kp_r4',
+        group: 'keypad',
+        categories: ['keypad'],
+        title: '키패드 R4 (4행: *,0,#) ↔ 아두이노 A3',
+        shortLabel: '키패드 R4 → A3',
+        desc: '아두이노 A3 핀을 키패드 4행에 연결합니다.',
+        color: '#15803d',
+        segments: [
+          [[123, 512], [123, 806], [700, 806], [700, 698]]
+        ],
+        endpoints: [[123, 512], [700, 698]]
+      },
+      {
+        id: 'w_kp_c1',
+        group: 'keypad',
+        categories: ['keypad'],
+        title: '키패드 C1 (1열: 1,4,7,*) ↔ 아두이노 D10',
+        shortLabel: '키패드 C1 → D10',
+        desc: '키패드 1열(5번째 핀)을 아두이노 D10에 연결합니다.',
+        color: '#9333ea',
+        segments: [
+          [[145, 512], [145, 564], [290, 564], [290, 422], [540, 422], [540, 480]]
+        ],
+        endpoints: [[145, 512], [540, 480]]
+      },
+      {
+        id: 'w_kp_c2',
+        group: 'keypad',
+        categories: ['keypad'],
+        title: '키패드 C2 (2열: 2,5,8,0) ↔ 아두이노 D11',
+        shortLabel: '키패드 C2 → D11',
+        desc: '키패드 2열(6번째 핀)을 아두이노 D11에 연결합니다.',
+        color: '#c026d3',
+        segments: [
+          [[167, 512], [167, 548], [274, 548], [274, 438], [518, 438], [518, 480]]
+        ],
+        endpoints: [[167, 512], [518, 480]]
+      },
+      {
+        id: 'w_kp_c3',
+        group: 'keypad',
+        categories: ['keypad'],
+        title: '키패드 C3 (3열: 3,6,9,#) ↔ 아두이노 D12',
+        shortLabel: '키패드 C3 → D12',
+        desc: '키패드 3열(7번째 핀)을 아두이노 D12에 연결합니다. (8번째 핀 C4는 미연결)',
+        color: '#db2777',
+        segments: [
+          [[189, 512], [189, 532], [258, 532], [258, 454], [496, 454], [496, 480]]
+        ],
+        endpoints: [[189, 512], [496, 480]]
+      },
+
+      // --- SECTION 4: 5V 능동부저 & SG90 서보모터 ---
+      {
+        id: 'w_buz_pos',
+        group: 'actuators',
+        categories: ['actuators'],
+        title: '5V 능동부저 + (긴 다리) ↔ 아두이노 D8',
+        shortLabel: '부저 (+) → D8',
+        desc: '디지털 HIGH/LOW 신호로 클릭음, 정답음(삐-삐-), 오답 경고음을 울립니다.',
+        color: '#ec4899',
+        segments: [
+          [[1105, 252], [1105, 436], [584, 436], [584, 480]]
+        ],
+        endpoints: [[1105, 252], [584, 480]]
+      },
+      {
+        id: 'w_buz_neg',
+        group: 'actuators',
+        categories: ['actuators', 'power'],
+        title: '5V 능동부저 - (짧은 다리) ↔ -GND 라인',
+        shortLabel: '부저 (-) → -GND',
+        desc: '능동부저의 음극(-) 다리를 브레드보드 GND 접지 레일에 연결합니다.',
+        color: '#1e293b',
+        segments: [
+          [[1065, 242], [1065, 284], [972, 284]]
+        ],
+        endpoints: [[1065, 242], [972, 284]]
+      },
+      {
+        id: 'w_srv_sig',
+        group: 'actuators',
+        categories: ['actuators'],
+        title: 'SG90 서보모터 신호선 (주황) ↔ 아두이노 D9',
+        shortLabel: '서보 신호선(주황) → D9',
+        desc: 'PWM 신호로 서보모터 각도(문 열림 90° / 닫힘 0°)를 제어합니다.',
+        color: '#f97316',
+        segments: [
+          [[1020, 558], [992, 558], [992, 452], [562, 452], [562, 480]]
+        ],
+        endpoints: [[1020, 558], [562, 480]]
+      },
+      {
+        id: 'w_srv_vcc',
+        group: 'actuators',
+        categories: ['actuators', 'power'],
+        title: 'SG90 서보모터 VCC (빨강) ↔ +5V 라인',
+        shortLabel: '서보 VCC(빨강) → +5V',
+        desc: '서보모터의 빨간색 전원선을 브레드보드 +5V 레일에 연결합니다.',
+        color: '#dc2626',
+        segments: [
+          [[1020, 586], [960, 586], [960, 258]]
+        ],
+        endpoints: [[1020, 586], [960, 258]]
+      },
+      {
+        id: 'w_srv_gnd',
+        group: 'actuators',
+        categories: ['actuators', 'power'],
+        title: 'SG90 서보모터 GND (갈색) ↔ -GND 라인',
+        shortLabel: '서보 GND(갈색) → -GND',
+        desc: '서보모터의 갈색 접지선을 브레드보드 -GND 레일에 연결합니다.',
+        color: '#78350f',
+        segments: [
+          [[1020, 614], [942, 614], [942, 284]]
+        ],
+        endpoints: [[1020, 614], [942, 284]]
+      }
+    ];
+
+    const CHECKLIST_GROUPS = [
+      { key: 'power',     label: '1단계 · 전원 분배 (5V / GND)', badgeColor: 'bg-red-50 text-red-700 border-red-200' },
+      { key: 'lcd',       label: '2단계 · 1602 LCD (16핀 일반형)', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
+      { key: 'keypad',    label: '3단계 · 4x4 키패드 (3x4 모드)', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      { key: 'actuators', label: '4단계 · 5V 능동부저 & 서보모터', badgeColor: 'bg-orange-50 text-orange-700 border-orange-200' }
+    ];
+
+    /**
+     * =========================================================================
+     * 3. APPLICATION STATE
+     * =========================================================================
+     */
+    const state = {
+      activeFilter: 'all',
+      selectedWireId: null,
+      hoveredWireId: null,
+      completedIds: new Set(),
+      dimCompleted: false,
+      zoom: 100
+    };
+
+    const wireElementsMap = new Map();
+    const checklistRowMap = new Map();
+    let toastTimer = null;
+
+    /**
+     * Shows a crisp non-blocking toast notification.
+     */
+    function showToast(message) {
+      const box = document.getElementById('toastBox');
+      const text = document.getElementById('toastText');
+      text.textContent = message;
+      box.classList.remove('opacity-0', 'translate-y-2');
+      box.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100', 'translate-y-0');
+        box.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+
+    /**
+     * =========================================================================
+     * 4. RENDER INTERACTIVE SVG WIRES
+     * =========================================================================
+     */
+    function renderWires() {
+      const wiresLayer = document.getElementById('wiresLayer');
+      wiresLayer.innerHTML = '';
+
+      WIRE_DATA.forEach((wire) => {
+        const g = createSvgEl('g', {
+          class: 'wire-group cursor-pointer',
+          'data-wire-id': wire.id
+        });
+
+        wire.segments.forEach((pts) => {
+          const d = buildRoundedOrthoPath(pts, 8);
+
+          // White outer casing halo for super clean orthogonal crossings
+          g.appendChild(createSvgEl('path', {
+            d,
+            fill: 'none',
+            stroke: '#f8fafc',
+            'stroke-width': '6',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          }));
+
+          // Main colored conductor path
+          g.appendChild(createSvgEl('path', {
+            d,
+            fill: 'none',
+            stroke: wire.color,
+            'stroke-width': '3.2',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            class: 'wire-main-stroke'
+          }));
+
+          // Wide transparent hit area for easy hovering & touch tapping
+          g.appendChild(createSvgEl('path', {
+            d,
+            fill: 'none',
+            stroke: 'transparent',
+            'stroke-width': '14',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          }));
+        });
+
+        // Endpoint connection solder dots
+        wire.endpoints.forEach(([cx, cy]) => {
+          g.appendChild(createSvgEl('circle', {
+            cx,
+            cy,
+            r: 4.2,
+            fill: wire.color,
+            stroke: '#ffffff',
+            'stroke-width': '1.5'
+          }));
+        });
+
+        // Mouse & Touch interactions
+        g.addEventListener('mouseenter', () => {
+          state.hoveredWireId = wire.id;
+          updateVisualState();
+        });
+
+        g.addEventListener('mouseleave', () => {
+          if (state.hoveredWireId === wire.id) {
+            state.hoveredWireId = null;
+            updateVisualState();
+          }
+        });
+
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.selectedWireId = (state.selectedWireId === wire.id) ? null : wire.id;
+          updateVisualState();
+          // Smoothly scroll corresponding checklist row into view on desktop
+          if (state.selectedWireId) {
+            const row = checklistRowMap.get(wire.id);
+            if (row) {
+              row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }
+        });
+
+        wiresLayer.appendChild(g);
+        wireElementsMap.set(wire.id, g);
+      });
+
+      // Clicking empty canvas clears selection
+      document.getElementById('wiringSvg').addEventListener('click', () => {
+        if (state.selectedWireId) {
+          state.selectedWireId = null;
+          updateVisualState();
+        }
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 5. RENDER INTERACTIVE SIDE CHECKLIST
+     * =========================================================================
+     */
+    function renderChecklist() {
+      const container = document.getElementById('checklistContainer');
+      container.innerHTML = '';
+
+      CHECKLIST_GROUPS.forEach((grp) => {
+        const items = WIRE_DATA.filter((w) => w.group === grp.key);
+
+        const section = document.createElement('div');
+        section.className = 'space-y-1.5';
+
+        const header = document.createElement('div');
+        header.className = 'flex items-center justify-between px-1';
+        header.innerHTML = `
+          <span class="text-xs font-bold text-slate-700">${grp.label}</span>
+          <span class="text-[11px] font-mono-tech px-1.5 py-0.5 rounded border ${grp.badgeColor}">${items.length}선</span>
+        `;
+        section.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'space-y-1';
+
+        items.forEach((wire) => {
+          const row = document.createElement('div');
+          row.className = 'group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition-all cursor-pointer';
+          row.dataset.wireId = wire.id;
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className = 'w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer shrink-0';
+          checkbox.checked = state.completedIds.has(wire.id);
+          checkbox.setAttribute('aria-label', `${wire.title} 연결 완료`);
+
+          checkbox.addEventListener('click', (e) => {
+            e.stopPropagation();
+          });
+
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) {
+              state.completedIds.add(wire.id);
+            } else {
+              state.completedIds.delete(wire.id);
+            }
+            updateProgress();
+            updateVisualState();
+          });
+
+          const swatch = document.createElement('span');
+          swatch.className = 'w-3 h-3 rounded-full shrink-0 ring-2 ring-white shadow-sm';
+          swatch.style.backgroundColor = wire.color;
+
+          const textWrap = document.createElement('div');
+          textWrap.className = 'min-w-0 flex-1';
+          textWrap.innerHTML = `
+            <div class="checklist-title text-xs font-semibold text-slate-800 truncate">${wire.shortLabel}</div>
+          `;
+
+          row.appendChild(checkbox);
+          row.appendChild(swatch);
+          row.appendChild(textWrap);
+
+          // Row hover & click highlight synchronization
+          row.addEventListener('mouseenter', () => {
+            state.hoveredWireId = wire.id;
+            updateVisualState();
+          });
+          row.addEventListener('mouseleave', () => {
+            if (state.hoveredWireId === wire.id) {
+              state.hoveredWireId = null;
+              updateVisualState();
+            }
+          });
+          row.addEventListener('click', () => {
+            state.selectedWireId = (state.selectedWireId === wire.id) ? null : wire.id;
+            updateVisualState();
+          });
+
+          list.appendChild(row);
+          checklistRowMap.set(wire.id, row);
+        });
+
+        section.appendChild(list);
+        container.appendChild(section);
+      });
+
+      updateProgress();
+    }
+
+    /**
+     * =========================================================================
+     * 6. VISUAL STATE, FILTERING & ANIMATED HIGHLIGHT OVERLAY
+     * =========================================================================
+     */
+    function updateVisualState() {
+      const focusedId = state.hoveredWireId || state.selectedWireId;
+      const highlightLayer = document.getElementById('highlightLayer');
+      highlightLayer.innerHTML = '';
+
+      WIRE_DATA.forEach((wire) => {
+        const g = wireElementsMap.get(wire.id);
+        const row = checklistRowMap.get(wire.id);
+        if (!g || !row) return;
+
+        const matchesFilter = state.activeFilter === 'all' || wire.categories.includes(state.activeFilter);
+        const isCompleted = state.completedIds.has(wire.id);
+        const isFocused = focusedId === wire.id;
+        const isSelected = state.selectedWireId === wire.id;
+
+        // Calculate SVG wire opacity
+        let opacity = 1;
+        if (focusedId) {
+          opacity = isFocused ? 1 : 0.14;
+        } else {
+          if (!matchesFilter) {
+            opacity = 0.11;
+          } else if (state.dimCompleted && isCompleted) {
+            opacity = 0.25;
+          } else {
+            opacity = 1;
+          }
+        }
+        g.style.opacity = opacity;
+
+        // Style checklist row
+        const titleEl = row.querySelector('.checklist-title');
+        if (isCompleted) {
+          titleEl.classList.add('line-through', 'text-slate-400');
+          titleEl.classList.remove('text-slate-800');
+        } else {
+          titleEl.classList.remove('line-through', 'text-slate-400');
+          titleEl.classList.add('text-slate-800');
+        }
+
+        if (isFocused || isSelected) {
+          row.classList.add('bg-teal-50', 'border-teal-400', 'ring-1', 'ring-teal-300');
+          row.classList.remove('bg-slate-50/50', 'border-slate-100');
+        } else {
+          row.classList.remove('bg-teal-50', 'border-teal-400', 'ring-1', 'ring-teal-300');
+          row.classList.add('bg-slate-50/50', 'border-slate-100');
+        }
+
+        // Subtle dim on checklist items outside active filter
+        row.style.opacity = matchesFilter || isFocused ? '1' : '0.42';
+
+        // Render animated highlight glow on top SVG layer for the focused wire
+        if (isFocused) {
+          wire.segments.forEach((pts) => {
+            const d = buildRoundedOrthoPath(pts, 8);
+
+            // Outer colored glow
+            highlightLayer.appendChild(createSvgEl('path', {
+              d,
+              fill: 'none',
+              stroke: wire.color,
+              'stroke-width': '7.5',
+              'stroke-opacity': '0.32',
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round',
+              filter: 'url(#wireGlow)'
+            }));
+
+            // Vivid solid core
+            highlightLayer.appendChild(createSvgEl('path', {
+              d,
+              fill: 'none',
+              stroke: wire.color,
+              'stroke-width': '4.4',
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round'
+            }));
+
+            // Animated marching dashes showing signal path
+            highlightLayer.appendChild(createSvgEl('path', {
+              d,
+              fill: 'none',
+              stroke: '#ffffff',
+              'stroke-width': '2',
+              'stroke-dasharray': '7 7',
+              'stroke-linecap': 'round',
+              class: 'wire-flow-active'
+            }));
+          });
+
+          // Pulsing target rings on both endpoint pins
+          wire.endpoints.forEach(([cx, cy]) => {
+            highlightLayer.appendChild(createSvgEl('circle', {
+              cx,
+              cy,
+              r: 9,
+              fill: wire.color,
+              'fill-opacity': '0.35',
+              class: 'pin-pulse'
+            }));
+            highlightLayer.appendChild(createSvgEl('circle', {
+              cx,
+              cy,
+              r: 5.5,
+              fill: wire.color,
+              stroke: '#ffffff',
+              'stroke-width': '2'
+            }));
+          });
+        }
+      });
+
+      updateDetailBanner(focusedId);
+    }
+
+    /**
+     * Updates the detail banner above the SVG schematic.
+     */
+    function updateDetailBanner(focusedId) {
+      const dot = document.getElementById('detailColorDot');
+      const title = document.getElementById('detailTitle');
+      const desc = document.getElementById('detailDesc');
+      const clearBtn = document.getElementById('clearSelectionBtn');
+      const banner = document.getElementById('detailBanner');
+
+      const wire = WIRE_DATA.find((w) => w.id === focusedId);
+
+      if (wire) {
+        dot.style.backgroundColor = wire.color;
+        dot.className = 'w-4 h-4 rounded-full ring-4 ring-teal-50 shrink-0';
+        title.textContent = wire.title;
+        desc.textContent = wire.desc;
+        banner.classList.add('border-teal-300', 'bg-teal-50/30');
+        banner.classList.remove('border-slate-200', 'bg-white');
+      } else {
+        dot.style.backgroundColor = '';
+        dot.className = 'w-3.5 h-3.5 rounded-full bg-slate-300 ring-4 ring-slate-100 shrink-0';
+        title.textContent = '배선이나 우측 체크리스트 항목을 클릭하거나 마우스를 올려보세요';
+        desc.textContent = '상단 필터 버튼을 누르면 부품별로 필요한 선만 선명하게 강조되어 초보자도 순서대로 쉽게 연결할 수 있습니다.';
+        banner.classList.remove('border-teal-300', 'bg-teal-50/30');
+        banner.classList.add('border-slate-200', 'bg-white');
+      }
+
+      if (state.selectedWireId) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Updates the wiring completion counter and progress bar.
+     */
+    function updateProgress() {
+      const total = WIRE_DATA.length;
+      const done = state.completedIds.size;
+      const pct = Math.round((done / total) * 100);
+
+      document.getElementById('progressBadge').textContent = `${done} / ${total} 연결 완료`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+
+      if (done === total) {
+        showToast('축하합니다! 모든 배선(28개) 연결을 완료했습니다.');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 7. CONTROLS & EVENT LISTENERS
+     * =========================================================================
+     */
+    function setupControls() {
+      // Category filter buttons
+      const filterBtns = document.querySelectorAll('.filter-btn');
+      filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeFilter = btn.dataset.filter;
+          state.selectedWireId = null;
+
+          filterBtns.forEach((b) => {
+            if (b === btn) {
+              b.className = 'filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-slate-900 text-white shadow-sm';
+            } else {
+              b.className = 'filter-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-slate-100 text-slate-700 hover:bg-slate-200';
+            }
+          });
+
+          updateVisualState();
+        });
+      });
+
+      // Clear selection button
+      document.getElementById('clearSelectionBtn').addEventListener('click', () => {
+        state.selectedWireId = null;
+        updateVisualState();
+      });
+
+      // Dim completed toggle
+      document.getElementById('dimCompletedToggle').addEventListener('change', (e) => {
+        state.dimCompleted = e.target.checked;
+        updateVisualState();
+      });
+
+      // Reset checklist button
+      document.getElementById('resetCheckBtn').addEventListener('click', () => {
+        if (state.completedIds.size === 0) {
+          showToast('이미 모든 체크가 초기화되어 있습니다.');
+          return;
+        }
+        state.completedIds.clear();
+        document.querySelectorAll('#checklistContainer input[type="checkbox"]').forEach((cb) => {
+          cb.checked = false;
+        });
+        updateProgress();
+        updateVisualState();
+        showToast('배선 체크리스트를 초기화했습니다.');
+      });
+
+      // Zoom controls
+      const zoomWrapper = document.getElementById('svgZoomWrapper');
+      const zoomLabel = document.getElementById('zoomLabel');
+
+      function applyZoom() {
+        zoomLabel.textContent = `${state.zoom}%`;
+        if (state.zoom === 100) {
+          zoomWrapper.style.width = '100%';
+          zoomWrapper.style.maxWidth = '1200px';
+        } else {
+          const pxWidth = Math.round(1200 * (state.zoom / 100));
+          zoomWrapper.style.maxWidth = 'none';
+          zoomWrapper.style.width = `${pxWidth}px`;
+        }
+      }
+
+      document.getElementById('zoomInBtn').addEventListener('click', () => {
+        state.zoom = Math.min(180, state.zoom + 20);
+        applyZoom();
+      });
+
+      document.getElementById('zoomOutBtn').addEventListener('click', () => {
+        state.zoom = Math.max(80, state.zoom - 20);
+        applyZoom();
+      });
+
+      document.getElementById('zoomResetBtn').addEventListener('click', () => {
+        state.zoom = 100;
+        applyZoom();
+      });
+    }
+
+    /**
+     * Initialize Application safely.
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        renderHardwareDetails();
+        renderWires();
+        renderChecklist();
+        setupControls();
+        updateVisualState();
+      } catch (err) {
+        console.error('배선도 초기화 중 오류 발생:', err);
+        showToast('배선도를 불러오는 중 문제가 발생했습니다.');
+      }
+    });
+  </script>
+</body>
+</html>
