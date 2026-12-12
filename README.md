@@ -22,7 +22,21 @@ PC 브라우저 ─(Tailscale)─▶ 라즈베리파이 app.py ─┬─ USB 시
 
 시리얼 모니터(9600, 줄바꿈 LF)에서 `PING`, `STATUS`, `DOOR_OPEN`, `DOOR_CLOSE` 로 테스트할 수 있습니다.
 
-## 2. 라즈베리파이
+## 새 라즈베리파이 빠른 설치 (door_setup.sh)
+`door_setup.sh` 한 파일에 프로젝트 파일이 모두 들어 있습니다. 새 파이에서:
+
+```bash
+nano door_setup.sh        # door_setup.sh 내용을 붙여넣고 Ctrl+O, Enter, Ctrl+X
+bash door_setup.sh        # 비밀번호 설정 시: DOOR_TOKEN=비밀번호 bash door_setup.sh
+```
+- 패키지 설치, 권한, Tailscale, 아두이노 Uno 업로드(Servo 포함), 부팅 시 자동 실행까지 한 번에 진행
+- 직접 할 일은 Tailscale 로그인 링크를 PC 브라우저에서 여는 것뿐
+- 아두이노가 연결되어 있지 않으면 업로드만 건너뜀 (연결 후 다시 실행)
+- 여러 번 실행해도 됨 (접속 비밀번호 파일 유지)
+
+코드를 고친 뒤에는 PC에서 `bash installer/build.sh` 로 `door_setup.sh` 를 다시 만듭니다.
+
+## 2. 라즈베리파이 (수동 설치)
 `raspberrypi` 폴더를 라즈베리파이로 복사한 뒤:
 
 ```bash
