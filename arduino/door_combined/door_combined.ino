@@ -24,20 +24,22 @@
  * 카드 등록
  *   등록 안 된 카드를 대면 LCD 2번째 줄에 UID 가 3초간 표시됨 → 아래 CARDS[] 에 추가
  *
- * 핀 배치
+ * 핀 배치 (이 보드는 D5, D6 출력이 고장 나서 두 핀은 쓰지 않음)
  *   D0, D1  시리얼 (라즈베리파이 USB)
  *   D2, D3  LCD RS, E
- *   D4~D7   LCD D4~D7  +  키패드 R1~R4 (공유, 키패드 쪽 선마다 220Ω~1kΩ 직렬저항)
+ *   D4      키패드 C1
+ *   D5, D6  사용 안 함 (고장 - 아무것도 연결하지 말 것)
+ *   D7      키패드 C2
  *   D8      5V 능동부저
  *   D9      서보모터 신호선
  *   D10     RC522 SDA(SS)
  *   D11     RC522 MOSI
  *   D12     RC522 MISO
  *   D13     RC522 SCK
- *   A0~A2   키패드 C1~C3
- *   A3      RC522 RST
- *   A4      문 열림 표시 LED (+220Ω)
- *   A5      (남음)
+ *   A0~A3   LCD D4~D7  +  키패드 R1~R4 (공유, 키패드 쪽 선마다 220Ω~1kΩ 직렬저항)
+ *   A4      키패드 C3
+ *   A5      문 열림 표시 LED (+220Ω)
+ *   RC522 RST 는 핀 대신 3.3V 에 직접 연결 (라이브러리가 소프트웨어 리셋을 사용)
  *   ※ RC522 전원은 3.3V. D13 은 SPI 클럭이라 보드 L LED 는 상태 표시에 쓰지 않음.
  *
  * 필요한 라이브러리: LiquidCrystal, Keypad, Servo, MFRC522 (라이브러리 매니저에서 "MFRC522" 설치)
@@ -50,14 +52,13 @@
 
 // ---------------- 핀 설정 ----------------
 const byte LCD_RS = 2, LCD_E = 3;
-const byte SHARED_PINS[4] = {4, 5, 6, 7};   // LCD D4~D7 = 키패드 R1~R4
-LiquidCrystal lcd(LCD_RS, LCD_E, 4, 5, 6, 7);
+const byte SHARED_PINS[4] = {A0, A1, A2, A3};   // LCD D4~D7 = 키패드 R1~R4
+LiquidCrystal lcd(LCD_RS, LCD_E, A0, A1, A2, A3);
 
 const byte BUZZER_PIN = 8;
 const byte SERVO_PIN  = 9;
 const byte RFID_SS    = 10;
-const byte RFID_RST   = A3;
-const byte LED_PIN    = A4;
+const byte LED_PIN    = A5;
 
 const byte ROWS = 4;
 const byte COLS = 3;
@@ -67,11 +68,11 @@ char keys[ROWS][COLS] = {
   {'7', '8', '9'},
   {'*', '0', '#'}
 };
-byte rowPins[ROWS] = {4, 5, 6, 7};    // R1~R4 (LCD 데이터선과 공유)
-byte colPins[COLS] = {A0, A1, A2};    // C1~C3
+byte rowPins[ROWS] = {A0, A1, A2, A3};  // R1~R4 (LCD 데이터선과 공유)
+byte colPins[COLS] = {4, 7, A4};        // C1~C3 (D5, D6 은 고장이라 건너뜀)
 Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 
-MFRC522 rfid(RFID_SS, RFID_RST);
+MFRC522 rfid(RFID_SS, MFRC522::UNUSED_PIN);  // RST 핀은 3.3V 직결 → 소프트웨어 리셋
 
 // ---------------- 동작 설정 ----------------
 const unsigned long BAUD = 9600;
@@ -130,7 +131,7 @@ unsigned int beepOnTime = 0, beepOffTime = 0;
 unsigned long beepStart = 0;
 
 // ---------------- 공통 함수 ----------------
-// 키패드 스캔이 D4~D7 을 입력(풀업)으로 바꿔 두므로, LCD 를 쓰기 전에 출력으로 되돌린다.
+// 키패드 스캔이 A0~A3 을 입력(풀업)으로 바꿔 두므로, LCD 를 쓰기 전에 출력으로 되돌린다.
 // (LiquidCrystal 은 begin() 에서만 pinMode(OUTPUT) 을 하기 때문)
 void restoreLcdBus() {
   for (byte i = 0; i < 4; i++) {
@@ -417,7 +418,7 @@ void setup() {
 void loop() {
   readSerial();
 
-  // 키패드 스캔 직후 반드시 D4~D7 을 출력으로 복원 (이 사이에 LCD 를 쓰지 않음)
+  // 키패드 스캔 직후 반드시 A0~A3 을 출력으로 복원 (이 사이에 LCD 를 쓰지 않음)
   char key = keypad.getKey();
   restoreLcdBus();
   if (key) handleKey(key);
