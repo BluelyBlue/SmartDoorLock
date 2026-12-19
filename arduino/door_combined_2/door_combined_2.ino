@@ -4,8 +4,36 @@
  * -------------------------------------------------------------------------
  * [필수 라이브러리] MFRC522 (GithubCommunity)
  * [시리얼 모니터] 9600 baud 설정 후 부팅 로그(RC522 버전) 확인 가능
+ *                 (SERIAL_LOG 를 1 로 바꿨을 때만 로그가 나옴 - 아래 설명 참고)
+ *
+ * [라즈베리파이 서버 통신] USB 시리얼 9600bps, 한 줄 = 명령 1개 (끝에 \n)
+ *   명령          동작                                    응답
+ *   PING          연결 확인                               PONG
+ *   STATUS        현재 상태 보고 (1 = 잠금 해제됨)         STATE DOOR=0 / STATE DOOR=1
+ *   DOOR_OPEN     키패드·카드로 연 것과 똑같이 잠금 해제    OK DOOR_OPEN
+ *   DOOR_CLOSE    즉시 잠금                               OK DOOR_CLOSE
+ *   그 외                                                  ERR UNKNOWN
+ *   - 서버는 명령 1개를 보내고 응답 1줄을 1초 동안만 기다림.
+ *     그래서 아래 두 가지를 지킴
+ *     1) 명령에 대한 응답 말고는 아무것도 보내지 않음 (SERIAL_LOG = 0)
+ *     2) waitMs() 대신 waitMs() 를 써서, 기다리는 동안에도 명령에 바로 응답
+ *   - DOOR_OPEN / DOOR_CLOSE 는 응답을 먼저 보내고, 진행 중이던 화면/소리가
+ *     끝난 뒤 loop() 에서 실행함 (진행 중인 동작이 중간에 끊기지 않게)
  * =========================================================================
  */
+
+// 1 로 바꾸면 시리얼 모니터에 동작 로그([KEY], DETECTED_UID 등)가 나옴.
+// 카드 UID 를 확인할 때만 1 로 쓰고, 라즈베리파이에 연결할 때는 반드시 0 으로 둘 것
+// (서버가 로그 줄을 명령 응답으로 잘못 읽음)
+#define SERIAL_LOG 0
+
+#if SERIAL_LOG
+  #define LOG(...)   Serial.print(__VA_ARGS__)
+  #define LOGLN(...) Serial.println(__VA_ARGS__)
+#else
+  #define LOG(...)   ((void)0)
+  #define LOGLN(...) ((void)0)
+#endif
 
 #include <SPI.h>
 #include <MFRC522.h>
@@ -104,13 +132,25 @@ unsigned long starPressTime   = 0;
 unsigned long starReleaseTime = 0;
 int  lastRemSec      = 0;
 
+// 라즈베리파이 서버 통신
+const unsigned long SERIAL_BAUD = 9600;
+String serialBuf;                 // 받는 중인 명령 한 줄
+
+enum RemoteCmd {
+  REMOTE_NONE,
+  REMOTE_OPEN,
+  REMOTE_CLOSE
+};
+RemoteCmd pendingRemote = REMOTE_NONE;  // 응답은 보냈고 아직 실행 안 한 원격 명령
+
 // =========================================================================
 // 4. 초기화 (setup) - 전원 안정화 후 LCD & RFID 순서대로 기동
 // =========================================================================
 void setup() {
-  Serial.begin(9600);
-  delay(200);
-  Serial.println("\n=== SMART DOOR LOCK BOOTING ===");
+  Serial.begin(SERIAL_BAUD);
+  serialBuf.reserve(32);
+  waitMs(200);
+  LOGLN("\n=== SMART DOOR LOCK BOOTING ===");
 
   // 출력 장치 & SPI SS 핀 고정
   pinMode(BUZZER_PIN, OUTPUT);
@@ -129,7 +169,7 @@ void setup() {
   // [1단계] 서보모터를 먼저 잠금 위치로 이동 후 전압 안정화 대기
   doorServo.attach(SERVO_PIN);
   doorServo.write(DOOR_CLOSE_ANGLE);
-  delay(500);
+  waitMs(500);
 
   // [2단계] 전압 안정화 후 1602 LCD 초기화
   syncLCD();
@@ -139,37 +179,40 @@ void setup() {
 
   // [3단계] SPI 및 RC522 초기화 + 연결 상태 자가 진단
   SPI.begin();
-  delay(50);
+  waitMs(50);
   initRFID();
 
   byte rfidVer = mfrc522.PCD_ReadRegister(mfrc522.VersionReg);
-  Serial.print("RC522 Firmware Version: 0x");
-  Serial.println(rfidVer, HEX);
+  LOG("RC522 Firmware Version: 0x");
+  LOGLN(rfidVer, HEX);
 
   if (rfidVer == 0x00 || rfidVer == 0xFF) {
-    Serial.println("[ERROR] RC522 통신 실패! 3.3V/GND/D10~D13/A3 배선 및 납땜 확인 필요");
+    LOGLN("[ERROR] RC522 통신 실패! 3.3V/GND/D10~D13/A3 배선 및 납땜 확인 필요");
     lcd.setCursor(0, 1);
     lcd.print("RFID Check Wire!");
-    delay(1500);
+    waitMs(1500);
   } else {
-    Serial.println("[OK] RC522 정상 연결됨 (카드를 태그해 보세요)");
+    LOGLN("[OK] RC522 정상 연결됨 (카드를 태그해 보세요)");
     lcd.setCursor(0, 1);
     lcd.print("RFID OK (0x");
     lcd.print(rfidVer, HEX);
     lcd.print(")");
-    delay(1000);
+    waitMs(1000);
   }
 
   // [4단계] 대기 화면 진입
   currentState = LOCKED;
   resetScreen();
-  Serial.println("[STATE] READY (LOCKED)");
+  LOGLN("[STATE] READY (LOCKED)");
 }
 
 // =========================================================================
 // 5. 메인 루프 (loop)
 // =========================================================================
 void loop() {
+  serviceSerial();         // 서버 명령 수신 + 즉시 응답
+  applyRemoteCommand();    // 받아 둔 DOOR_OPEN / DOOR_CLOSE 실행
+
   bool isButtonPressed = (digitalRead(DOOR_SWITCH) == LOW);
 
   switch (currentState) {
@@ -185,7 +228,7 @@ void loop() {
           lastRfidHealthCheck = millis();
           byte txCtrl = mfrc522.PCD_ReadRegister(mfrc522.TxControlReg);
           if ((txCtrl & 0x03) != 0x03) {
-            Serial.println("[INFO] RC522 안테나 자동 복구 실행");
+            LOGLN("[INFO] RC522 안테나 자동 복구 실행");
             initRFID();
           }
         }
@@ -198,14 +241,14 @@ void loop() {
         lcd.clear();
         lcd.setCursor(0, 0);
         lcd.print("Manual Locked");
-        delay(800);
+        waitMs(800);
         resetToLockedState();
         break;
       }
 
       if (USE_DOOR_SWITCH) {
         if (!isButtonPressed) {
-          delay(50);
+          waitMs(50);
           if (digitalRead(DOOR_SWITCH) == HIGH) {
             currentState = DOOR_OPENED;
             lcd.clear();
@@ -213,20 +256,20 @@ void loop() {
             lcd.print("Door is Open");
             lcd.setCursor(0, 1);
             lcd.print("Close to Lock");
-            Serial.println("[EVENT] DOOR_OPENED (Button Released)");
+            LOGLN("[EVENT] DOOR_OPENED (Button Released)");
             break;
           }
         }
 
         if (millis() - unlockTimestamp >= AUTO_RELOCK_TIMEOUT) {
-          Serial.println("[TIMEOUT] AUTO_RELOCKED");
+          LOGLN("[TIMEOUT] AUTO_RELOCKED");
           lcd.clear();
           lcd.setCursor(0, 0);
           lcd.print("Time Out!");
           lcd.setCursor(0, 1);
           lcd.print("Auto Locked");
           beep(1, 150, 0);
-          delay(1000);
+          waitMs(1000);
           resetToLockedState();
         }
       } else {
@@ -238,7 +281,7 @@ void loop() {
           lcd.setCursor(0, 0);
           lcd.print("Auto Locked");
           beep(1, 150, 0);
-          delay(1000);
+          waitMs(1000);
           resetToLockedState();
         } else {
           int remSec = (int)((limitMs - elapsed + 999) / 1000);
@@ -256,20 +299,97 @@ void loop() {
 
     case DOOR_OPENED:
       if (isButtonPressed) {
-        delay(50);
+        waitMs(50);
         if (digitalRead(DOOR_SWITCH) == LOW) {
-          Serial.println("[EVENT] DOOR_CLOSED (Button Pressed) -> AUTO_LOCKED");
+          LOGLN("[EVENT] DOOR_CLOSED (Button Pressed) -> AUTO_LOCKED");
           lcd.clear();
           lcd.setCursor(0, 0);
           lcd.print("Door Closed");
           lcd.setCursor(0, 1);
           lcd.print("Auto Locked");
           beep(1, 150, 0);
-          delay(1000);
+          waitMs(1000);
           resetToLockedState();
         }
       }
       break;
+  }
+}
+
+// =========================================================================
+// 5-1. 라즈베리파이 서버 통신
+// =========================================================================
+// 서버에 보고하는 문 상태: 잠금 해제(문 열림 대기 / 문 열림) = 1, 잠김 = 0
+// 아직 실행 전인 원격 명령이 있으면 그 결과를 미리 보고함
+int doorStatus() {
+  if (pendingRemote == REMOTE_OPEN)  return 1;
+  if (pendingRemote == REMOTE_CLOSE) return 0;
+  return (currentState == LOCKED) ? 0 : 1;
+}
+
+// 명령 1개 처리: 여기서는 응답만 보내고, 문 동작은 applyRemoteCommand() 에서 실행
+void handleCommand(String cmd) {
+  cmd.trim();
+  if (cmd.length() == 0) return;
+
+  if (cmd == "PING") {
+    Serial.println("PONG");
+  } else if (cmd == "STATUS") {
+    Serial.print("STATE DOOR=");
+    Serial.println(doorStatus());
+  } else if (cmd == "DOOR_OPEN") {
+    pendingRemote = REMOTE_OPEN;
+    Serial.println("OK DOOR_OPEN");
+  } else if (cmd == "DOOR_CLOSE") {
+    pendingRemote = REMOTE_CLOSE;
+    Serial.println("OK DOOR_CLOSE");
+  } else {
+    Serial.println("ERR UNKNOWN");
+  }
+}
+
+// 들어온 글자를 모아 줄 단위로 처리 (loop() 와 waitMs() 에서 계속 호출)
+void serviceSerial() {
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\n') {
+      handleCommand(serialBuf);
+      serialBuf = "";
+    } else if (c != '\r') {
+      if (serialBuf.length() < 31) serialBuf += c;  // 비정상적으로 긴 줄은 잘라서 버림
+    }
+  }
+}
+
+// delay() 대신 사용: 기다리는 동안에도 서버 명령에 바로 응답함
+void waitMs(unsigned long ms) {
+  unsigned long start = millis();
+  while (millis() - start < ms) {
+    serviceSerial();
+  }
+}
+
+// 받아 둔 원격 명령 실행 (loop() 맨 앞에서만 호출 → 진행 중인 화면/소리를 끊지 않음)
+void applyRemoteCommand() {
+  RemoteCmd cmd = pendingRemote;
+  pendingRemote = REMOTE_NONE;
+
+  if (cmd == REMOTE_OPEN) {
+    if (currentState == LOCKED) {
+      isChangingPW = false;        // 비밀번호 변경 중이었으면 취소
+      starHolding = false;
+      waitStarRelease = false;
+      unlockDoor("Remote (Server)", "Remote Unlocked");
+    }
+  } else if (cmd == REMOTE_CLOSE) {
+    if (currentState != LOCKED) {
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print("Remote Locked");
+      beep(1, 150, 0);
+      waitMs(800);
+      resetToLockedState();
+    }
   }
 }
 
@@ -281,12 +401,12 @@ void syncLCD() {
     pinMode(rowPins[r], OUTPUT);
   }
   lcd.begin(16, 2);
-  delay(20);
+  waitMs(20);
 }
 
 void initRFID() {
   mfrc522.PCD_Init();
-  delay(30);
+  waitMs(30);
   mfrc522.PCD_SetAntennaGain(mfrc522.RxGain_max);
 }
 
@@ -334,7 +454,7 @@ char getSharedKey() {
     return '\0';
   }
 
-  delay(15);
+  waitMs(15);
   char secondRead = readRawSharedKey();
   if (secondRead == '\0' || secondRead != firstRead) {
     return '\0';
@@ -342,8 +462,8 @@ char getSharedKey() {
 
   if (secondRead != lastKey) {
     lastKey = secondRead;
-    Serial.print("[KEY] Pressed: ");
-    Serial.println(secondRead);
+    LOG("[KEY] Pressed: ");
+    LOGLN(secondRead);
     return secondRead;
   }
   return '\0';
@@ -401,7 +521,7 @@ void handleKeypad() {
 
   if (isChangingPW && waitStarRelease) {
     if (readRawSharedKey() == '\0') {
-      delay(30);
+      waitMs(30);
       if (readRawSharedKey() == '\0') {
         waitStarRelease = false;
         lastKey = '\0';
@@ -432,7 +552,7 @@ void handleKeypad() {
     lcd.clear();
     lcd.setCursor(0, 0);
     lcd.print("Already Locked");
-    delay(800);
+    waitMs(800);
     resetScreen();
   } else {
     starHolding = false;
@@ -449,10 +569,10 @@ void handleKeypad() {
     lcd.print(key);
 
     if (inputPW.length() == 4) {
-      delay(MASK_DELAY);
+      waitMs(MASK_DELAY);
       lcd.setCursor(7 + currentIdx, 1);
       lcd.print('*');
-      delay(250);
+      waitMs(250);
 
       if (inputPW == correctPW) {
         unlockDoor("PW Authorized", "HELLO! Unlocked");
@@ -463,7 +583,7 @@ void handleKeypad() {
         lcd.setCursor(0, 1);
         lcd.print("Access Denied");
         beep(1, 700, 0);
-        delay(1500);
+        waitMs(1500);
         resetScreen();
       }
     } else {
@@ -487,7 +607,7 @@ void startChangePasswordMode() {
   lcd.print("New: ");
 
   beep(2, 80, 60);
-  Serial.println("[MODE] PASSWORD_CHANGE_START");
+  LOGLN("[MODE] PASSWORD_CHANGE_START");
 }
 
 void handlePasswordChangeKey(char key) {
@@ -497,7 +617,7 @@ void handlePasswordChangeKey(char key) {
     lcd.clear();
     lcd.setCursor(0, 0);
     lcd.print("Change Canceled");
-    delay(1000);
+    waitMs(1000);
     resetScreen();
   } else if (key >= '0' && key <= '9') {
     int idx = newPW.length();
@@ -506,7 +626,7 @@ void handlePasswordChangeKey(char key) {
     lcd.print(key);
 
     if (newPW.length() == 4) {
-      delay(500);
+      waitMs(500);
       correctPW = newPW;
 
       lcd.clear();
@@ -517,8 +637,8 @@ void handlePasswordChangeKey(char key) {
       lcd.print(correctPW);
 
       beep(3, 80, 60);
-      Serial.println("[MODE] PASSWORD_CHANGED: " + correctPW);
-      delay(1500);
+      LOGLN("[MODE] PASSWORD_CHANGED: " + correctPW);
+      waitMs(1500);
 
       isChangingPW = false;
       resetScreen();
@@ -533,13 +653,13 @@ void checkRFID() {
   if (!mfrc522.PICC_IsNewCardPresent()) return;
   if (!mfrc522.PICC_ReadCardSerial()) return;
 
-  Serial.print("DETECTED_UID:");
+  LOG("DETECTED_UID:");
   for (byte i = 0; i < mfrc522.uid.size; i++) {
-    Serial.print(" ");
-    if (mfrc522.uid.uidByte[i] < 0x10) Serial.print("0");
-    Serial.print(mfrc522.uid.uidByte[i], HEX);
+    LOG(" ");
+    if (mfrc522.uid.uidByte[i] < 0x10) LOG("0");
+    LOG(mfrc522.uid.uidByte[i], HEX);
   }
-  Serial.println();
+  LOGLN();
 
   int matchedIndex = -1;
   if (mfrc522.uid.size == 4) {
@@ -559,14 +679,14 @@ void checkRFID() {
     String lcdLine = "HELLO! " + String(authUsers[matchedIndex].lcdName);
     unlockDoor(logMsg, lcdLine);
   } else {
-    Serial.println("ACCESS_DENIED:RFID (Unregistered Card)");
+    LOGLN("ACCESS_DENIED:RFID (Unregistered Card)");
     lcd.clear();
     lcd.setCursor(0, 0);
     lcd.print("Invalid Card!");
     lcd.setCursor(0, 1);
     lcd.print("Access Denied");
     beep(1, 700, 0);
-    delay(1500);
+    waitMs(1500);
     initRFID();
     resetScreen();
   }
@@ -576,6 +696,7 @@ void checkRFID() {
 // 10. 도어락 상태 전환, 듀얼 LED(A2), LCD 및 부저 공통 함수
 // =========================================================================
 void unlockDoor(String method, String lcdTopLine) {
+  (void)method;  // SERIAL_LOG 가 0 이면 로그에만 쓰이는 값이라 사용 안 함
   currentState = UNLOCKED_WAITING_OPEN;
   unlockTimestamp = millis();
   lastWaitSec = -1;
@@ -591,7 +712,7 @@ void unlockDoor(String method, String lcdTopLine) {
     lcd.print("Open the Door");
   }
 
-  Serial.println("DOOR_UNLOCKED: " + method);
+  LOGLN("DOOR_UNLOCKED: " + method);
 }
 
 void resetToLockedState() {
@@ -605,7 +726,7 @@ void resetToLockedState() {
   initRFID();          // 서보 노이즈 후 RFID 재안정화
 
   resetScreen();
-  Serial.println("[STATE] LOCKED & SYSTEM RESET");
+  LOGLN("[STATE] LOCKED & SYSTEM RESET");
 }
 
 void setDoorState(bool isOpen) {
@@ -616,7 +737,7 @@ void setDoorState(bool isOpen) {
     doorServo.write(DOOR_CLOSE_ANGLE);
     digitalWrite(DUAL_LED_PIN, LOW);  // 빨간 LED ON
   }
-  delay(300); // 서보 이동 전압 강하 대기
+  waitMs(300); // 서보 이동 전압 강하 대기
   syncLCD();  // LCD 화면 깨짐/꺼짐 방지
 }
 
@@ -635,10 +756,10 @@ void resetScreen() {
 void beep(int count, int onTime, int offTime) {
   for (int i = 0; i < count; i++) {
     digitalWrite(BUZZER_PIN, HIGH);
-    delay(onTime);
+    waitMs(onTime);
     digitalWrite(BUZZER_PIN, LOW);
     if (i < count - 1) {
-      delay(offTime);
+      waitMs(offTime);
     }
   }
 }
