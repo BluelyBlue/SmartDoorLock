@@ -8,6 +8,7 @@
 #  옵션 (앞에 붙여서 실행):
 #      DOOR_TOKEN=비밀번호 bash door_setup.sh   # 웹 접속 비밀번호 설정
 #      SKIP_ARDUINO=1 bash door_setup.sh        # 아두이노 업로드 건너뛰기
+#      ARDUINO_PORT=/dev/ttyUSB1 bash door_setup.sh  # 업로드할 포트 직접 지정 (보통은 자동)
 #
 #  하는 일
 #    1. 프로젝트 파일 풀기 (~/raspberrypi, ~/arduino/door_io)
@@ -113,6 +114,22 @@ else
     && "$CLI" lib update-index >>"$LOG" 2>&1 \
     && "$CLI" lib install Servo >>"$LOG" 2>&1; then
     ok "arduino-cli + Uno 보드 지원 + Servo 라이브러리"
+    # 포트 고르기: 직접 지정 > arduino-cli 가 Uno 로 알아본 포트 > 첫 번째 USB 시리얼
+    if [ -n "${ARDUINO_PORT:-}" ]; then
+      ARD_PORT="$ARDUINO_PORT"; ok "지정한 포트 사용: $ARD_PORT"
+    else
+      UNO_PORT="$("$CLI" board list 2>/dev/null | awk '/arduino:avr:uno/ {print $1; exit}')"
+      if [ -n "$UNO_PORT" ]; then
+        ARD_PORT="$UNO_PORT"; ok "Uno 를 찾았습니다: $ARD_PORT"
+      else
+        N_PORTS="$(ls /dev/ttyACM* /dev/ttyUSB* 2>/dev/null | wc -l)"
+        if [ "$N_PORTS" -gt 1 ]; then
+          warn "USB 시리얼 장치가 ${N_PORTS}개라 $ARD_PORT 를 사용합니다 (다르면 ARDUINO_PORT=/dev/... 로 지정)"
+        else
+          ok "포트: $ARD_PORT (호환 보드)"
+        fi
+      fi
+    fi
     # 방금 추가한 dialout 권한은 재로그인 전이라 sg 로 적용해서 업로드
     if sg dialout -c "'$CLI' compile --upload -b '$BOARD' -p '$ARD_PORT' '$SKETCH_DIR'" >>"$LOG" 2>&1; then
       ok "업로드 완료 ($ARD_PORT)"

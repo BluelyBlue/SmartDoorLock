@@ -29,6 +29,8 @@ from flask import Flask, Response, jsonify, request, send_from_directory
 
 # ───────────────────────── 설정 ─────────────────────────
 BAUD = 9600
+RESCAN_SEC = 5          # 아두이노를 못 찾았을 때 다시 찾는 간격(초)
+MAX_TIMEOUTS = 3        # 연속으로 응답이 없으면 포트를 다시 찾는 기준
 
 # 문 명령 → 아두이노 시리얼 명령
 DOOR_COMMANDS = {
@@ -153,46 +155,90 @@ class Arduino:
     """줄 단위 텍스트 프로토콜. 명령 1줄 보내고 응답 1줄 받음."""
 
     def __init__(self, port=None, mock=False):
+        self.fixed_port = port      # --port 로 직접 지정한 포트 (없으면 자동 탐색)
         self.port = port
         self.mock = mock
         self.ser = None
         self.lock = threading.Lock()
         self.mock_door = 0
         self._last_status = None
+        self._next_scan = 0.0       # 다음 탐색 가능 시각 (실패 후 너무 자주 찾지 않도록)
+        self._miss_logged = False   # "못 찾음" 로그를 한 번만 남기기 위함
+        self._timeouts = 0          # 연속 응답 없음 횟수
 
     @property
     def connected(self):
         return self.mock or (self.ser is not None and self.ser.is_open)
 
     def connect(self):
+        """포트 후보마다 PING 을 보내 PONG 이 오는 포트를 아두이노로 사용"""
         if self.mock:
             log("MOCK 모드로 시작 (아두이노 없이 동작)", "warn")
             return True
+        if time.time() < self._next_scan:
+            return False
         import serial  # pyserial
 
-        port = self.port or self._find_port()
-        if not port:
-            log("아두이노 시리얼 포트를 찾지 못했습니다", "error")
-            return False
-        try:
-            self.ser = serial.Serial(port, BAUD, timeout=1)
-            time.sleep(2)  # 포트를 열면 아두이노가 리셋되므로 부팅 대기
-            self.ser.reset_input_buffer()
-            self.port = port
-            log(f"시리얼 연결됨: {port} @ {BAUD}", "ok")
-            return True
-        except Exception as e:
-            self.ser = None
-            log(f"시리얼 연결 실패 ({port}): {e}", "error")
-            return False
+        candidates = [self.fixed_port] if self.fixed_port else self._candidates()
+        for port in candidates:
+            ser = self._probe(serial, port)
+            if ser:
+                self.ser, self.port = ser, port
+                self._miss_logged, self._timeouts = False, 0
+                log(f"시리얼 연결됨: {port} @ {BAUD} (PING→PONG 확인)", "ok")
+                return True
+
+        self.port = self.fixed_port
+        self._next_scan = time.time() + RESCAN_SEC
+        if not self._miss_logged:
+            tried = ", ".join(candidates) or "후보 없음"
+            log(f"아두이노를 찾지 못했습니다 (확인한 포트: {tried}). {RESCAN_SEC}초마다 다시 찾습니다", "error")
+            self._miss_logged = True
+        return False
 
     @staticmethod
-    def _find_port():
-        for pattern in ("/dev/ttyACM*", "/dev/ttyUSB*", "/dev/serial0"):
-            found = sorted(glob.glob(pattern))
-            if found:
-                return found[0]
+    def _candidates():
+        """아두이노가 붙을 수 있는 포트: USB 보드(ttyACM), 호환 보드(ttyUSB), GPIO 시리얼(serial0)"""
+        ports = sorted(glob.glob("/dev/ttyACM*")) + sorted(glob.glob("/dev/ttyUSB*"))
+        if os.path.exists("/dev/serial0"):
+            ports.append("/dev/serial0")
+        return ports
+
+    @staticmethod
+    def _probe(serial, port):
+        """포트를 열고 PING → PONG 이 오면 열린 포트를, 아니면 None"""
+        try:
+            ser = serial.Serial(port, BAUD, timeout=1)
+        except Exception:
+            return None
+        try:
+            time.sleep(2)  # 포트를 열면 아두이노가 리셋되므로 부팅 대기
+            ser.reset_input_buffer()
+            for _ in range(2):
+                ser.write(b"PING\n")
+                if ser.readline().decode(errors="ignore").strip() == "PONG":
+                    serial_log.info(f"[-] TX> PING  ({port})")
+                    serial_log.info(f"[-] RX< PONG  ({port})")
+                    return ser
+            ser.close()
+        except Exception:
+            try:
+                ser.close()
+            except Exception:
+                pass
         return None
+
+    def _drop(self):
+        """연결을 끊고, 자동 탐색이면 다음 명령 때 포트를 처음부터 다시 찾게 함"""
+        try:
+            if self.ser:
+                self.ser.close()
+        except Exception:
+            pass
+        self.ser = None
+        self.port = self.fixed_port
+        self._timeouts = 0
+        self._next_scan = 0.0
 
     def send(self, cmd):
         """명령 전송 + 시리얼 로그 파일 기록"""
@@ -201,9 +247,12 @@ class Arduino:
             try:
                 reply = self._transfer(cmd)
             except Exception as e:
-                serial_log.info(f"[{user}] TX> {cmd}")
-                serial_log.info(f"[{user}] ERR {e}")
-                self._last_status = None
+                # 상태 조회 오류도 같은 오류가 반복되면 처음 한 번만 기록
+                key = f"ERR {e}"
+                if cmd != STATUS_CMD or key != self._last_status:
+                    serial_log.info(f"[{user}] TX> {cmd}")
+                    serial_log.info(f"[{user}] ERR {e}")
+                self._last_status = key if cmd == STATUS_CMD else None
                 raise
             # 상태 조회(STATUS)는 2초마다 오므로 응답이 바뀌었을 때만 기록
             if cmd != STATUS_CMD or reply != self._last_status:
@@ -216,20 +265,25 @@ class Arduino:
     def _transfer(self, cmd):
         if self.mock:
             return self._mock_reply(cmd)
+        # USB 를 뽑으면 장치 파일이 사라짐 → 끊고 다시 찾기
+        if self.ser is not None and self.port and not os.path.exists(self.port):
+            log(f"시리얼 포트가 사라졌습니다: {self.port} (다시 찾는 중)", "warn")
+            self._drop()
         if not self.connected and not self.connect():
             raise RuntimeError("아두이노가 연결되어 있지 않습니다")
         try:
             self.ser.write((cmd + "\n").encode())
             reply = self.ser.readline().decode(errors="ignore").strip()
         except Exception as e:
-            try:
-                self.ser.close()
-            except Exception:
-                pass
-            self.ser = None
+            self._drop()
             raise RuntimeError(f"시리얼 통신 오류: {e}")
         if not reply:
+            self._timeouts += 1
+            if self._timeouts >= MAX_TIMEOUTS:   # 계속 응답이 없으면 다른 포트를 다시 찾아봄
+                log(f"{self.port} 에서 {MAX_TIMEOUTS}번 연속 응답이 없어 포트를 다시 찾습니다", "warn")
+                self._drop()
             raise RuntimeError("아두이노 응답 없음 (timeout)")
+        self._timeouts = 0
         return reply
 
     def _mock_reply(self, cmd):

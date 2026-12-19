@@ -49,7 +49,12 @@ sudo usermod -aG dialout $USER     # 시리얼 권한 (한 번만, 재로그인 
 DOOR_TOKEN=원하는비밀번호 python3 app.py
 ```
 
-- 포트는 `/dev/ttyACM*`, `/dev/ttyUSB*` 순으로 자동 탐색. 직접 지정: `--port /dev/ttyACM0`
+- 포트 자동 탐색: `/dev/ttyACM*` → `/dev/ttyUSB*` → `/dev/serial0` 순으로 열어 보고 `PING`에 `PONG`으로 답하는 포트만 아두이노로 사용
+  - 다른 USB 시리얼 장치가 같이 꽂혀 있어도 아두이노를 골라 잡음
+  - USB를 뽑았다 꽂아 이름이 바뀌어도(`ttyACM0` → `ttyACM1`) 다음 명령 때 다시 찾음, 서버 재시작 불필요
+  - 연결된 포트가 3번 연속 응답이 없으면 다른 포트를 다시 찾음
+  - 아두이노를 못 찾으면 5초마다 다시 찾음 (오류 로그는 한 번만 기록)
+- 직접 지정: `--port /dev/ttyACM0` (이 경우 그 포트만 사용, 다른 포트로 옮기지 않음)
 - 아두이노·카메라 없이 UI만 확인: `python3 app.py --mock` (가짜 영상은 Pillow 필요)
 - 카메라 해상도/프레임은 `app.py` 상단 `CAM_SIZE`, `CAM_FPS`
 
@@ -96,7 +101,7 @@ bash setup_pi.sh
 **문제 해결**
 - PC에서 `tailscale status` 에 파이가 보이는지 확인 → 안 보이면 두 기기 계정이 다른 것
 - `tailscale ping <파이이름>` 으로 연결 확인
-- 접속은 되는데 "아두이노 연결 끊김" → 파이에서 `ls /dev/ttyACM* /dev/ttyUSB*`, dialout 그룹 추가 후 재부팅했는지 확인
+- 접속은 되는데 "아두이노 연결 끊김" → 파이에서 `ls /dev/ttyACM* /dev/ttyUSB*`, dialout 그룹 추가 후 재부팅했는지 확인. 포트는 있는데 계속 끊김이면 아두이노에 업로드한 스케치가 `PING`에 `PONG`으로 답하는지 확인 (웹 화면 시리얼 로그에 "아두이노를 찾지 못했습니다 (확인한 포트: …)"가 표시됨)
 
 ## API
 | 메서드 | 경로 | 설명 |
