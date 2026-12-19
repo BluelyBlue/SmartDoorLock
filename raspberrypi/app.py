@@ -18,8 +18,10 @@ import glob
 import io
 import logging
 import os
+import re
 import threading
 import time
+from collections import deque
 from datetime import datetime
 from logging.handlers import TimedRotatingFileHandler
 
@@ -52,14 +54,67 @@ serial_log.setLevel(logging.INFO)
 serial_log.propagate = False
 
 
+LOG_VIEW_MAX = 300          # 웹 UI 에 보여줄 최근 로그 줄 수
+LOG_LINE_RE = re.compile(r"^(?:\[(?P<user>[^\]]*)\] )?(?P<kind>TX>|RX<|ERR|SYS) ?(?P<text>.*)$")
+log_path_current = None
+
+
+class LogBuffer(logging.Handler):
+    """시리얼 로그를 메모리에도 보관 → 웹 UI 가 /api/serial-log 로 가져감"""
+
+    def __init__(self):
+        super().__init__()
+        self.entries = deque(maxlen=LOG_VIEW_MAX)
+        self.next_id = 1
+        self.lock_ = threading.Lock()
+
+    def add(self, stamp, message):
+        m = LOG_LINE_RE.match(message)
+        if not m:
+            return
+        kind = {"TX>": "tx", "RX<": "rx", "ERR": "err", "SYS": "sys"}[m.group("kind")]
+        with self.lock_:
+            self.entries.append({"id": self.next_id, "t": stamp, "kind": kind,
+                                 "user": m.group("user") or "", "text": m.group("text")})
+            self.next_id += 1
+
+    def emit(self, record):
+        t = datetime.fromtimestamp(record.created)
+        self.add(f"{t:%Y-%m-%d %H:%M:%S}.{int(record.msecs):03d}", record.getMessage())
+
+    def since(self, last_id):
+        with self.lock_:
+            return [e for e in self.entries if e["id"] > last_id]
+
+    def preload(self, path):
+        """서버 재시작 후에도 화면에 이전 기록이 보이도록 파일 끝부분을 읽어 둠"""
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                lines = deque(f, maxlen=LOG_VIEW_MAX)
+        except FileNotFoundError:
+            return
+        for line in lines:
+            line = line.rstrip("\r\n")
+            if len(line) > 24:
+                self.add(line[:23], line[24:])
+
+
+log_buffer = LogBuffer()
+
+
 def setup_serial_log(log_dir=LOG_DIR, keep_days=LOG_KEEP_DAYS):
+    global log_path_current
     os.makedirs(log_dir, exist_ok=True)
-    handler = TimedRotatingFileHandler(os.path.join(log_dir, "serial.log"), when="midnight",
+    path = os.path.join(log_dir, "serial.log")
+    log_buffer.preload(path)
+    handler = TimedRotatingFileHandler(path, when="midnight",
                                        backupCount=keep_days, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s.%(msecs)03d %(message)s",
                                            "%Y-%m-%d %H:%M:%S"))
     serial_log.addHandler(handler)
-    return os.path.join(log_dir, "serial.log")
+    serial_log.addHandler(log_buffer)
+    log_path_current = path
+    return path
 
 
 def tailscale_ip():
@@ -366,6 +421,28 @@ def command(name):
         return jsonify(ok=True, cmd=name)
     except Exception as e:
         return fail(e)
+
+
+@app.get("/api/serial-log")
+def serial_log_view():
+    """웹 UI 용 최근 시리얼 로그. ?since=<마지막으로 받은 id> 이면 그 뒤 것만"""
+    try:
+        since = int(request.args.get("since", 0))
+    except ValueError:
+        since = 0
+    # last: 서버가 재시작되면 번호가 1부터 다시 시작하므로 화면이 이를 알아채는 데 씀
+    return jsonify(entries=log_buffer.since(since), last=log_buffer.next_id - 1)
+
+
+@app.get("/api/serial-log/download")
+def serial_log_download():
+    """오늘자 serial.log 파일 내려받기"""
+    if not log_path_current or not os.path.exists(log_path_current):
+        return jsonify(ok=False, error="로그 파일이 없습니다"), 404
+    return send_from_directory(os.path.dirname(log_path_current), "serial.log",
+                               as_attachment=True,
+                               download_name=f"serial-{datetime.now():%Y%m%d-%H%M}.log",
+                               max_age=0)
 
 
 @app.get("/api/video")

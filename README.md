@@ -64,7 +64,8 @@ pyserial로 아두이노와 주고받은 내용을 `raspberrypi/logs/serial.log`
 - `[ ]` 안은 명령을 보낸 접속자 (IP 또는 Tailscale 계정)
 - 2초마다 하는 상태 조회(STATUS)는 결과가 바뀔 때만 기록
 - 자정마다 `serial.log.2026-12-05` 처럼 날짜별 파일로 넘어가고 30일치 보관
-- 실시간 보기: `tail -f ~/raspberrypi/logs/serial.log`
+- 웹 화면 맨 아래 **시리얼 통신 로그** 패널에서 실시간으로 보기 (2초마다 갱신, 최근 300줄, `통신만` 필터, `다운로드` 버튼으로 오늘자 파일 받기)
+- 터미널에서 실시간 보기: `tail -f ~/raspberrypi/logs/serial.log`
 - 옵션: `--log-dir /경로` (저장 폴더), `--log-days 90` (보관 일수)
 
 ## 3. 접속
@@ -106,5 +107,7 @@ bash setup_pi.sh
 | POST | `/api/cmd/cam_on` | 카메라연결 |
 | POST | `/api/cmd/cam_off` | 카메라연결해제 |
 | GET | `/api/video` | 카메라 영상 (MJPEG) |
+| GET | `/api/serial-log?since=<id>` | 시리얼 로그 최근 300줄 중 `id` 이후 항목 `{"entries": [...], "last": 번호}` |
+| GET | `/api/serial-log/download` | 오늘자 `serial.log` 파일 내려받기 |
 
-`DOOR_TOKEN` 을 설정했다면 요청 헤더에 `X-Token: <비밀번호>` (영상은 `?token=<비밀번호>`) 를 넣어야 합니다.
+`DOOR_TOKEN` 을 설정했다면 요청 헤더에 `X-Token: <비밀번호>` (영상·다운로드는 `?token=<비밀번호>`) 를 넣어야 합니다.

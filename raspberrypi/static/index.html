@@ -48,6 +48,29 @@
   .video.live img { display: block; }
   .overlay { position: absolute; inset: 0; display: grid; place-items: center; color: #9aa4b2; font-size: 15px; font-weight: 600; }
   .video.live .overlay { display: none; }
+  /* 시리얼 로그 */
+  .loghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .loghead .title { font-weight: 700; }
+  .tools { display: flex; gap: 6px; align-items: center; }
+  .mini { padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--text); background: transparent;
+    border: 1px solid var(--line); border-radius: 8px; text-decoration: none; line-height: 1.4; cursor: pointer; }
+  .mini.sel { background: var(--text); color: var(--panel); border-color: var(--text); }
+  #log { height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 6px 0;
+    font: 12px/1.5 ui-monospace, Consolas, "D2Coding", monospace; background: color-mix(in srgb, var(--muted) 5%, transparent); }
+  #log .row { display: grid; grid-template-columns: 90px 92px 1fr; gap: 8px; padding: 3px 10px; align-items: baseline; }
+  #log .row:hover { background: color-mix(in srgb, var(--muted) 10%, transparent); }
+  #log .t { color: var(--muted); }
+  #log .k { font: 600 11px/1.6 -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; text-align: center; border-radius: 6px; }
+  #log .tx .k { color: var(--off); background: color-mix(in srgb, var(--off) 12%, transparent); }
+  #log .rx .k { color: var(--on); background: color-mix(in srgb, var(--on) 12%, transparent); }
+  #log .err .k { color: var(--err); background: color-mix(in srgb, var(--err) 12%, transparent); }
+  #log .err .x { color: var(--err); }
+  #log .sys .k { color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, transparent); }
+  #log .sys .x { color: var(--muted); }
+  #log .x { word-break: break-all; }
+  #log .u { color: var(--muted); margin-left: 6px; }
+  #log .empty { color: var(--muted); text-align: center; padding: 24px 0; font-family: inherit; }
+  .lognote { font-size: 12px; color: var(--muted); margin-top: 8px; }
   #msg { min-height: 22px; margin-top: 14px; font-size: 13px; color: var(--muted); text-align: center; }
   #msg.err { color: var(--err); }
   #auth { display: none; margin-top: 14px; }
@@ -94,6 +117,19 @@
         <img id="video" alt="카메라 영상">
         <div class="overlay" id="videoMsg">영상 연결 끊김</div>
       </div>
+    </section>
+
+    <section id="serial">
+      <div class="loghead">
+        <span class="title">시리얼 통신 로그</span>
+        <div class="tools">
+          <button type="button" class="mini sel" data-filter="all">전체</button>
+          <button type="button" class="mini" data-filter="io">통신만</button>
+          <a class="mini" id="logDownload" href="#" download>다운로드</a>
+        </div>
+      </div>
+      <div id="log"><div class="empty">로그를 불러오는 중…</div></div>
+      <div class="lognote">파이→아두이노(TX) · 아두이노→파이(RX) · 2초마다 하는 상태 조회는 결과가 바뀔 때만 기록</div>
     </section>
   </div>
 
@@ -178,11 +214,57 @@ buttons.forEach(b => b.onclick = async () => {
   buttons.forEach(x => x.disabled = true);
   try { await api('/api/cmd/' + cmd, true); msg(LABEL[cmd] + ' 완료'); }
   catch (e) { msg(e.message, true); }
-  finally { refresh(); }
+  finally { refresh(); refreshLog(); }
+});
+
+// ── 시리얼 통신 로그 ──
+const KIND = { tx: '파이→아두이노', rx: '아두이노→파이', err: '오류', sys: '시스템' };
+let logLast = 0, logFilter = 'all', logRows = [], logTimer;
+
+function renderLog() {
+  const box = $('log');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+  const rows = logRows.filter(e => logFilter === 'all' || e.kind === 'tx' || e.kind === 'rx' || e.kind === 'err');
+  box.replaceChildren();
+  if (!rows.length) {
+    const d = document.createElement('div'); d.className = 'empty'; d.textContent = '아직 기록이 없습니다';
+    box.append(d); return;
+  }
+  for (const e of rows) {
+    const row = document.createElement('div'); row.className = 'row ' + e.kind;
+    row.title = e.t + (e.user ? '  ·  ' + e.user : '');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = e.t.slice(11);
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = KIND[e.kind];
+    const x = document.createElement('span'); x.className = 'x'; x.textContent = e.text;
+    if (e.user && e.kind !== 'sys') {
+      const u = document.createElement('span'); u.className = 'u'; u.textContent = e.user; x.append(u);
+    }
+    row.append(t, k, x); box.append(row);
+  }
+  if (atBottom || !renderLog.done) box.scrollTop = box.scrollHeight;
+  renderLog.done = true;
+}
+
+async function refreshLog() {
+  try {
+    const r = await api('/api/serial-log?since=' + logLast);
+    if (r.last < logLast) { logRows = []; logLast = 0; return refreshLog(); }   // 서버 재시작
+    if (r.entries.length) {
+      logRows = logRows.concat(r.entries).slice(-300);
+      logLast = r.entries.at(-1).id;
+      renderLog();
+    } else if (!renderLog.done) renderLog();
+  } catch {}
+}
+
+document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => {
+  logFilter = b.dataset.filter;
+  document.querySelectorAll('[data-filter]').forEach(x => x.classList.toggle('sel', x === b));
+  renderLog.done = false; renderLog();
 });
 
 function showAuth() {
-  clearInterval(timer);
+  clearInterval(timer); clearInterval(logTimer);
   $('main').style.display = 'none'; $('auth').style.display = 'block'; $('tokenInput').focus();
 }
 $('auth').onsubmit = async (e) => {
@@ -198,8 +280,10 @@ async function start() {
     if (!a.valid) { if (token) msg('비밀번호가 틀렸습니다', true); return showAuth(); }
   } catch { $('connText').textContent = '서버 연결 실패'; $('dot').className = 'dot err'; return; }
   $('auth').style.display = 'none'; $('main').style.display = '';
-  await refresh();
+  $('logDownload').href = '/api/serial-log/download?token=' + encodeURIComponent(token);
+  await refresh(); refreshLog();
   clearInterval(timer); timer = setInterval(refresh, 2000);
+  clearInterval(logTimer); logTimer = setInterval(refreshLog, 2000);
 }
 start();
 </script>
