@@ -1,0 +1,17 @@
+# 실행 중 생기는 로그
+raspberrypi/logs/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# 비밀번호 등 환경설정 파일
+door.env
+*.env
+
+# 로컬 도구 설정 / 이전에 만들다 만 빈 저장소
+.claude/
+DoorLock/

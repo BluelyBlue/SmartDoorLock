@@ -1,0 +1,5 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# 라즈베리파이용 셸 스크립트는 항상 LF 줄바꿈 유지
+*.sh text eol=lf
